@@ -1,0 +1,1480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Draw As-built</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="As-built">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+  :root { --bg:#f3f5f4; --panel:#ffffff; --ink:#14201b; --muted:#4a5852; --line:#d3dbd7; --accent:#0b6e4f; --accent-ink:#fff; --red:#c62828; --hi:#ffd200;
+          --body:-apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#111417; --panel:#1d2227; --ink:#f1f4f6; --muted:#c3cbd2; --line:#3c454e; --accent:#3dbe8b; --accent-ink:#06130e; --red:#ff6b6b; }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:16px/1.3 var(--body); overflow:hidden; }
+  body { display:flex; flex-direction:column; height:100dvh; }
+  button, a.btn { font:inherit; border:0; border-radius:10px; padding:10px 13px; min-height:44px; cursor:pointer; text-decoration:none;
+                  background:var(--panel); color:var(--ink); border:1px solid var(--line); display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
+  button.danger { background:var(--red); color:#fff; border-color:var(--red); }
+  button.on { outline:3px solid var(--accent); outline-offset:-3px; font-weight:600; }
+  #bar { display:flex; align-items:center; gap:8px; padding:6px 10px; padding-top:max(6px, env(safe-area-inset-top)); background:var(--panel); border-bottom:1px solid var(--line); }
+  #bar .ttl { flex:1; min-width:0; line-height:1.15; }
+  #bar .ttl b { display:block; font-size:17px; white-space:nowrap; }
+  #bar .ttl span { display:block; font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #bar .meta { text-align:right; font-size:12px; color:var(--muted); line-height:1.25; white-space:nowrap; max-width:42vw; overflow:hidden; text-overflow:ellipsis; }
+  #bar .meta div { overflow:hidden; text-overflow:ellipsis; }
+  #wrap { position:relative; flex:1; min-height:0; background:#fff; }
+  #cv { position:absolute; inset:0; width:100%; height:100%; touch-action:none; display:block; }
+  #hint { position:absolute; left:8px; right:8px; top:8px; background:var(--panel); color:var(--ink); border:2px solid var(--accent); border-radius:12px;
+          padding:8px 10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; box-shadow:0 2px 10px rgba(0,0,0,.18); }
+  #hint-t { flex:1 1 220px; font-size:15px; }
+  #hint .hb { display:flex; gap:6px; flex-wrap:wrap; }
+  #hint button { min-height:38px; padding:6px 11px; }
+  #sel { background:var(--panel); border-top:1px solid var(--line); padding:8px 10px; display:flex; flex-direction:column; gap:8px; }
+  #sel .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  #sel .nm { font-weight:700; font-size:17px; flex:1; }
+  #sel input[type=range] { flex:1; min-width:120px; height:34px; }
+  #sel select { font:inherit; min-height:44px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:0 8px; }
+  #tools { display:flex; gap:6px; padding:8px 10px; padding-bottom:max(8px, env(safe-area-inset-bottom)); background:var(--panel); border-top:1px solid var(--line); flex-wrap:wrap; }
+  #tools button { flex:1 0 auto; padding:8px 10px; }
+  .small { font-size:13px; color:var(--muted); }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:20; display:flex; align-items:flex-end; justify-content:center; }
+  #card { background:var(--panel); color:var(--ink); width:100%; max-width:640px; max-height:92dvh; overflow:auto; border-radius:16px 16px 0 0; padding:14px 14px max(14px, env(safe-area-inset-bottom)); position:relative; }
+  @media (min-width:700px) { #modal { align-items:center; } #card { border-radius:16px; } }
+  #card h2 { margin:0 0 4px; font-size:20px; padding-right:70px; }
+  #card h3 { margin:14px 0 6px; font-size:15px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  #card .pg { position:absolute; top:10px; right:14px; font-size:12px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(100px, 1fr)); gap:8px; }
+  .grid button { flex-direction:column; padding:8px 4px; min-height:92px; font-size:14px; text-align:center; line-height:1.15; }
+  .grid img { width:44px; height:44px; }
+  .list { display:flex; flex-direction:column; gap:8px; }
+  .list button { justify-content:flex-start; text-align:left; }
+  .swl { display:inline-block; width:46px; height:0; border-top:5px solid; vertical-align:middle; }
+  .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .acts button { flex:1 1 auto; }
+  label.f { display:block; margin-top:10px; }
+  label.f span { display:block; font-size:14px; color:var(--muted); margin-bottom:4px; }
+  label.f input[type=text] { width:100%; font:inherit; font-size:20px; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; max-height:30vh; overflow:auto; }
+  .chips button { min-height:38px; padding:6px 10px; font-size:15px; }
+  .sw { display:flex; flex-wrap:wrap; gap:6px; }
+  .sw button { width:40px; height:40px; min-height:40px; padding:0; border-radius:50%; border:2px solid var(--line); }
+  .sw button.on { outline:3px solid var(--ink); outline-offset:1px; }
+  .seg { display:flex; gap:6px; flex-wrap:wrap; }
+  .preview { margin-top:10px; padding:10px; border-radius:10px; background:var(--bg); font-size:16px; }
+  #toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:#14201b; color:#fff; padding:10px 16px; border-radius:22px; z-index:30; font-size:15px; max-width:90vw; text-align:center; }
+  /* the as-built list (Steven 2026-11-20) */
+  #list { flex:1; min-height:0; overflow:auto; padding:12px 12px max(12px, env(safe-area-inset-bottom)); }
+  #list .top { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  #list .top button { flex:1 1 auto; }
+  #list h2 { margin:4px 0 10px; font-size:20px; }
+  .sh { display:flex; gap:8px; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:8px; margin-bottom:8px; }
+  .sh .open { flex:1; min-width:0; justify-content:flex-start; text-align:left; border:0; background:none; flex-direction:column; align-items:flex-start; gap:2px; padding:6px 8px; }
+  .sh .open b { font-size:18px; }
+  .sh .open span { font-size:13px; color:var(--muted); }
+  .sh .act { min-height:40px; padding:6px 10px; font-size:14px; }
+  @media (max-width:520px) { .sh { flex-wrap:wrap; } .sh .open { flex-basis:100%; } }
+  .ck { display:flex; align-items:center; gap:8px; min-height:40px; font-size:16px; }
+  .ck input { width:24px; height:24px; }
+  #pg { position:absolute; right:6px; bottom:4px; font-size:11px; color:#666; background:rgba(255,255,255,.7); padding:1px 5px; border-radius:6px; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <a class="btn" id="back" href="./">Back</a>
+  <div class="ttl"><b>Draw as-built</b><span id="proj">Loading…</span></div>
+  <div class="meta"><div id="save"></div><div id="ver"></div></div>
+</div>
+<div id="list"><p>Loading…</p></div>
+<div id="wrap" hidden>
+  <canvas id="cv"></canvas>
+  <div id="hint" hidden><span id="hint-t"></span><span class="hb" id="hint-b"></span></div>
+  <div id="pg">Page D-1</div>
+</div>
+<div id="sel" hidden></div>
+<div id="tools" hidden>
+  <button class="primary" id="t-icon">Add icon</button>
+  <button class="primary" id="t-line">Draw line</button>
+  <button id="t-words">Move words</button>
+  <button id="t-size">Icon size</button>
+  <button id="t-undo">Undo</button>
+  <button id="t-print">Print: faded</button>
+  <button id="t-others">Others: faded</button>
+  <button id="t-fit">Whole print</button>
+  <button id="t-save">Save PDF 36x48</button>
+</div>
+<div id="modal" hidden><div id="card"></div></div>
+<div id="toast" hidden></div>
+
+<script>
+/* Local storage for this iPad app: everything lives in IndexedDB on the device (no GitHub, no key). */
+window.KV = (() => {
+  const mem = {}; let db = null;
+  const ready = new Promise(ok => { try {
+    const q = indexedDB.open("asbuilt-ipad", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onerror = () => ok();
+    q.onsuccess = () => { db = q.result; try { const c = db.transaction("kv").objectStore("kv").openCursor();
+      c.onsuccess = () => { const r = c.result; if (r) { mem[r.key] = r.value; r.continue(); } else ok(); }; c.onerror = () => ok(); } catch { ok(); } };
+  } catch { ok(); } });
+  return { ready, mem, get: k => mem[k], set(k, v) { mem[k] = v; try { db.transaction("kv", "readwrite").objectStore("kv").put(v, k); } catch {} },
+           del(k) { delete mem[k]; try { db.transaction("kv", "readwrite").objectStore("kv").delete(k); } catch {} } };
+})();
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+<script>
+(async () => { await KV.ready;
+"use strict";
+/* Draw as-built (Steven 2026-10-08): his own as-built drawn by hand on the job's print, kept as a SEPARATE print from the
+   GPS one. Saved in ASBUILT_MAKER gps/drawn/<slug>.json. Icon names are the same location names the designer and
+   GPS Shots use: a typed name that matches one (18 for a lockbox = LB-18) is that location; any other becomes a new
+   location GPS Shots lists and can plot (gpsName / gk / gg below are what GPS Shots reads). Lines start on one icon
+   and end on another and stay attached when an icon moves. */
+const APP_VERSION = "V 01.22";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LS = {
+  get(k, d) { try { const v = KV.get("gps." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { KV.set("gps." + k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+$("ver").textContent = "iPad · " + APP_VERSION;
+const slug = new URLSearchParams(location.search).get("p") || "";
+const cfg = { token: "", repo: "", branch: "main" };   // iPad app: nothing is sent anywhere
+$("back").href = "./";
+$("back").onclick = e => {
+  if (sheet) { e.preventDefault(); if (history.state && history.state.sheet) history.back(); else showList(true); return; }   // from an as-built back to the list
+};
+
+function b64(str) { const bytes = new TextEncoder().encode(str); let s = ""; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
+function decodeB64(s) { const bin = atob(s.replace(/\n/g, "")); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); }
+const gh = {
+  on() { return !!cfg.token; },
+  url(path) { return `https://api.github.com/repos/${cfg.repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`; },
+  headers(raw) { return { Authorization: "Bearer " + cfg.token, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }; },
+  async get(path, raw) {
+    const r = await fetch(this.url(path) + "?ref=" + encodeURIComponent(cfg.branch) + "&t=" + Date.now(), { headers: this.headers(raw), cache: "no-store" });
+    if (r.status === 404) return null;
+    if (!r.ok) { const e = new Error("GitHub said " + r.status); e.status = r.status; throw e; }
+    return raw === "blob" ? r.blob() : r.json();
+  },
+  async put(path, obj, sha, message) {
+    const body = { message, branch: cfg.branch, content: b64(JSON.stringify(obj, null, 1)) };
+    if (sha) body.sha = sha;
+    const r = await fetch(this.url(path), { method: "PUT", headers: this.headers(false), body: JSON.stringify(body) });
+    if (!r.ok) { const e = new Error("GitHub said " + r.status); e.status = r.status; throw e; }
+    return r.json();
+  },
+};
+const idbGet = k => new Promise(ok => { try { const q = indexedDB.open("gps", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onerror = () => ok(null);
+  q.onsuccess = () => { try { const g = q.result.transaction("kv").objectStore("kv").get(k); g.onsuccess = () => ok(g.result || null); g.onerror = () => ok(null); } catch { ok(null); } }; } catch { ok(null); } });
+
+let toastT = null;
+function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
+
+/* ---------------------------------------------------------------- icons and line types
+   Steven's own: blue rectangle = vault, red triangle = lockbox, circle with X = pole, circle with X and a small R circle = riser pole,
+   orange line = 2" conduit, gray line = 1" conduit. Electric / water / cable TV follow the usual utility map symbols and
+   colors (red electric, blue water, orange cable TV). Every one can be renamed and recolored; renames are kept per job. */
+const GROUPS = ["Telecom", "Electric", "Water", "Cable TV", "My icons"];
+const DEF_KINDS = {
+  vault:   { name: "Vault", color: "#1f5fd6", shape: "rect", grp: "Telecom", gk: "Lockbox vault", gg: "Vaults, cans and poles", match: ["Lockbox vault", "Vault", "Can", "Main", "MDU entry"], pre: "v" },
+  lockbox: { name: "Lockbox", color: "#d62828", shape: "tri", grp: "Telecom", gk: "Lockbox", gg: "Added in field", match: ["Lockbox"], pre: "lb" },
+  pole:    { name: "Pole", color: "#222222", shape: "pole", grp: "Telecom", gk: "Pole line", gg: "Pole line", match: ["Pole line", "Pole"], pre: "" },
+  riser:   { name: "Riser pole", color: "#222222", shape: "riser", grp: "Telecom", gk: "Riser pole", gg: "Vaults, cans and poles", match: ["Riser pole"], pre: "rp" },
+  ped:     { name: "Pedestal", color: "#4b5563", shape: "ped", grp: "Telecom", gk: "Pedestal", gg: "Pedestal", match: ["Pedestal"] },
+  splice:  { name: "Splice can", color: "#111111", shape: "bowtie", grp: "Telecom", gk: "Splice can", gg: "Splice can", match: ["Splice can"] },
+  nid:     { name: "NID panel", color: "#1f6feb", shape: "box", letter: "NID", grp: "Telecom", gk: "NID panel", gg: "NID panels" },
+  xfmr:    { name: "Transformer", color: "#c1121f", shape: "box", letter: "T", grp: "Electric" },
+  emeter:  { name: "Electric meter", color: "#c1121f", shape: "circ", letter: "M", grp: "Electric" },
+  ebox:    { name: "Electric handhole", color: "#c1121f", shape: "box", letter: "E", grp: "Electric" },
+  light:   { name: "Light pole", color: "#c1121f", shape: "light", grp: "Electric" },
+  wvalve:  { name: "Water valve", color: "#1565c0", shape: "valve", grp: "Water" },
+  hydrant: { name: "Fire hydrant", color: "#1565c0", shape: "hydrant", grp: "Water" },
+  wmeter:  { name: "Water meter", color: "#1565c0", shape: "box", letter: "W", grp: "Water" },
+  tvped:   { name: "Cable TV pedestal", color: "#e07000", shape: "box", letter: "TV", grp: "Cable TV" },
+  tvamp:   { name: "Cable TV amplifier", color: "#e07000", shape: "amp", grp: "Cable TV" },
+  tvtap:   { name: "Cable TV tap", color: "#e07000", shape: "circ", letter: "T", grp: "Cable TV" },
+};
+const SHAPES = { rect: "Rectangle", tri: "Triangle", pole: "Circle with X", riser: "Riser pole", ped: "Pedestal", box: "Box with letters",
+                 circ: "Circle with letters", valve: "Valve", hydrant: "Hydrant", amp: "Amplifier", light: "Light", dot: "Dot", diamond: "Diamond", bowtie: "Two triangles point to point" };
+const DEF_LINES = {
+  c2:    { name: '2" conduit', color: "#f28c28", w: 3.5, dash: "" },
+  c1:    { name: '1" conduit', color: "#8a8f98", w: 3, dash: "" },
+  elec:  { name: "Electric", color: "#c1121f", w: 3, dash: "dash" },
+  water: { name: "Water", color: "#1565c0", w: 3, dash: "dash" },
+  tv:    { name: "Cable TV", color: "#e07000", w: 3, dash: "dot" },
+  aerial: { name: "Aerial", color: "#222222", w: 2.5, dash: "" },   // the wire between poles (Steven 2026-11-20)
+};
+const COLORS = ["#d62828", "#c1121f", "#f28c28", "#e07000", "#f2c500", "#2e9d4f", "#0b6e4f", "#1f5fd6", "#1565c0", "#7b3fbf", "#8a8f98", "#4b5563", "#6d4c41", "#222222"];
+const DASH = { "": [], dash: [12, 6], dot: [3, 5] };
+
+let doc = null;           // the drawing
+let plan = null, ppf = 0, projName = slug, names = [];   // print, print points per foot, location names shared with the designer / GPS Shots
+let kCache = null, lCache = null;
+const kinds = () => { if (kCache) return kCache; const o = kCache = {}; for (const [k, v] of Object.entries(DEF_KINDS)) o[k] = Object.assign({}, v, (doc.kinds || {})[k]); for (const [k, v] of Object.entries(doc.kinds || {})) if (!o[k]) o[k] = Object.assign({ grp: "My icons" }, v); return o; };
+const lineKinds = () => { if (lCache) return lCache; const o = lCache = {}; for (const [k, v] of Object.entries(DEF_LINES)) o[k] = Object.assign({}, v, (doc.lineKinds || {})[k]); for (const [k, v] of Object.entries(doc.lineKinds || {})) if (!o[k]) o[k] = Object.assign({ w: 3, dash: "" }, v); return o; };
+const kindOf = it => kinds()[it.k] || { name: "Icon", color: "#444", shape: "dot" };
+function label(it) {   // Steven: type 18 for a lockbox and the print says "Lockbox 18"
+  const kn = kindOf(it).name, n = String(it.name || "").trim();
+  if (!n) return kn;
+  return n.toLowerCase().startsWith(kn.toLowerCase()) ? n : kn + " " + n;
+}
+const newDoc = () => ({ project: projName, slug, v: 1, updated: 0, kinds: {}, lineKinds: {}, items: [], lines: [] });
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/* ---------------------------------------------------------------- as-builts (Steven 2026-11-20)
+   One drawing per job, many as-builts of it, kept in doc.sheets:
+   - the Composite: everything (the drawing as it was before),
+   - one per building: cut down to the building's outline plus a little room, turned so it lies landscape,
+   - ones that show only some icon and line types (Conduit and vaults, Aerial, Fiber, ...). The rest shows faded or hidden.
+   They are all views of the same drawing, so a change on any of them is a change on the Composite and on the others. */
+let sheet = null, job = null, rdata = null;
+const rot = () => (sheet && sheet.rot) || 0;
+function rotPt(p, r) {
+  if (!r) return { x: p.x, y: p.y };
+  const a = r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
+}
+const PRESETS = {
+  cv:      { name: "Conduit and vaults", lineRx: "conduit", iconRx: "vault|lockbox", icons: ["vault", "lockbox"] },
+  conduit: { name: "Conduit", lineRx: "conduit" },
+  vaults:  { name: "Vaults", iconRx: "vault", icons: ["vault"] },
+  fiber:   { name: "Fiber", lineRx: "^(?!.*drop).*fiber", icons: ["splice"] },
+  drops:   { name: "Drops", lineRx: "drop", icons: ["nid"] },
+  aerial:  { name: "Aerial", lineRx: "aerial|strand", icons: ["pole", "riser"] },
+};
+const presetSheet = (key, name) => Object.assign({ id: uid(), type: "pick", lines: [], icons: [] }, JSON.parse(JSON.stringify(PRESETS[key])), name ? { name } : {});
+function picks(sh, isLine, k) {   // does this as-built show this icon / line type?
+  const list = isLine ? sh.lines : sh.icons, rx = isLine ? sh.lineRx : sh.iconRx, kd = isLine ? lineKinds()[k] : kinds()[k];
+  if ((list || []).includes(k)) return true;
+  if (rx && kd) { try { return new RegExp(rx, "i").test(kd.name); } catch { } }
+  return false;
+}
+let othersMode = LS.get("draw.others", "faded");   // what is not on this as-built: faded / off
+const FADE = 0.22;
+function vis(o, isLine, sh = sheet) {   // "on", "faded" or "off"
+  if (sh && sh.type === "bldg" && !isLine && !inBox(o, sh)) return "off";
+  if (!sh || sh.type !== "pick") return "on";
+  return picks(sh, isLine, o.k) ? "on" : othersMode === "off" ? "off" : "faded";
+}
+const inBox = (p, sh) => { const b = sh.box; return p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3]; };
+function bldgSheet(b) {   // the building outline from the designer, a little room around it, and its own lockboxes / vaults close by
+  let [x0, y0, x1, y1] = b.box; const w = x1 - x0, h = y1 - y0;
+  const m = Math.max(0.2 * Math.max(w, h), ppf ? 25 * ppf : 36), near = ppf ? 60 * ppf : 90;
+  const num = String(b.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), own = new RegExp("(^|[^0-9])" + num + "[A-Z]?([^0-9]|$)", "i");
+  let X0 = x0 - m, Y0 = y0 - m, X1 = x1 + m, Y1 = y1 + m;
+  for (const it of doc.items) {
+    if (!/^(lockbox|vault)$/.test(it.k) || !own.test(String(it.name || ""))) continue;
+    if (it.x < x0 - near || it.x > x1 + near || it.y < y0 - near || it.y > y1 + near) continue;
+    const pad = iconSize() * 3; X0 = Math.min(X0, it.x - pad); Y0 = Math.min(Y0, it.y - pad); X1 = Math.max(X1, it.x + pad); Y1 = Math.max(Y1, it.y + pad);
+  }
+  const box = [X0, Y0, X1, Y1].map(v => Math.round(v * 10) / 10);
+  return { id: uid(), name: "Building " + b.name, type: "bldg", bldg: String(b.name), box, rot: (box[3] - box[1]) > (box[2] - box[0]) ? 90 : 0 };
+}
+function pullPoles() {   // Steven 2026-11-20: the pole line shot in GPS Shots, joined in the order the poles were shot
+  const it = (rdata && rdata.items) || {}, ctl = (rdata && rdata.controls) || {};
+  const poles = Object.entries(it).filter(([n, v]) => v && v.group === "Pole line" && ctl[n] && ctl[n].x != null).sort((a, b) => (a[1].t || 0) - (b[1].t || 0));
+  let prev = null, made = 0;
+  for (const [n] of poles) {
+    let ic = doc.items.find(i => i.gpsName === n || i.name === n);
+    if (!ic) { ic = { id: uid(), k: "pole", name: n, x: ctl[n].x, y: ctl[n].y, rot: 0 }; doc.items.push(ic); made++; }
+    if (prev && !doc.lines.some(l => (l.a === prev.id && l.b === ic.id) || (l.a === ic.id && l.b === prev.id))) { doc.lines.push({ id: uid(), k: "aerial", a: prev.id, b: ic.id, pts: [] }); made++; }
+    prev = ic;
+  }
+  return made;
+}
+function ensureSheets() {   // the first time: the Composite, one per building, Conduit and vaults, and Aerial
+  if (doc.sheets && doc.sheets.length) return false;
+  const S = doc.sheets = [{ id: "composite", name: "Composite", type: "all" }];
+  if (!doc.items.length && !doc.lines.length) return true;
+  for (const b of (job && job.buildings) || []) if (b.box && b.box[0] != null) S.push(bldgSheet(b));
+  S.push(presetSheet("cv"), presetSheet("aerial"));
+  pullPoles(); for (const i of doc.items) stamp(i);
+  return true;
+}
+function saveDoc() { kCache = lCache = null; doc.project = projName; doc.updated = Date.now(); LS.set("drawn." + slug, doc); scheduleSave(); }
+
+/* ---------------------------------------------------------------- shared names (designer + GPS Shots) */
+const sq = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function nameKey(n, pre) {   // "Lockbox 18", "LB-18" and 18 (typed for a lockbox) are the same location
+  let s = String(n || "").trim().toLowerCase();
+  s = s.replace(/^lock\s*box\b/, "lb").replace(/^riser\s*pole\b/, "rp").replace(/^vault\b/, "v").replace(/^pole\b/, "");
+  s = sq(s);
+  if (pre && /^[0-9]/.test(s)) s = pre + s;
+  return s;
+}
+function findName(it) {   // the designer / GPS location this icon is, or null when it is a new one
+  const kd = kindOf(it), typed = String(it.name || "").trim(); if (!typed) return null;
+  const exact = names.find(n => n.name === typed); if (exact) return exact.name;
+  const pre = kd.pre, k1 = nameKey(typed, pre), k2 = nameKey(label(it), pre);
+  const same = n => { const k = nameKey(n.name, pre); return k === k1 || k === k2; };
+  const typedKind = names.filter(n => (kd.match || []).includes(n.kind));
+  const hit = typedKind.find(same) || (kd.match ? null : names.find(same));
+  return hit ? hit.name : null;
+}
+function stamp(it) {   // what GPS Shots reads: the location name, its kind and its list
+  const kd = kindOf(it);
+  it.gpsName = findName(it) || label(it);
+  it.gk = kd.gk || kd.name; it.gg = kd.gg || kd.name;
+}
+
+/* ---------------------------------------------------------------- view */
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1, TOP = null;
+const view = { x: 0, y: 0, s: 1, fitted: false };
+const toScreen = p => { const q = rotPt(p, rot()); return { x: q.x * view.s + view.x, y: q.y * view.s + view.y }; };   // a building as-built is turned (rot)
+const toPrint = p => rotPt({ x: (p.x - view.x) / view.s, y: (p.y - view.y) / view.s }, -rot());
+function bounds() {
+  if (plan && plan.size) { const [ox, oy] = plan.origin || [0, 0]; return { x0: ox, y0: oy, x1: ox + plan.size[0], y1: oy + plan.size[1] }; }
+  const pts = doc.items.length ? doc.items : [{ x: 0, y: 0 }];
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  return { x0: Math.min(...xs) - 200, y0: Math.min(...ys) - 200, x1: Math.max(...xs) + 200, y1: Math.max(...ys) + 200 };
+}
+function sheetBox(sh) { if (sh && sh.type === "bldg") { const [x0, y0, x1, y1] = sh.box; return { x0, y0, x1, y1 }; } return bounds(); }
+function rotBounds(b, r) {   // the box after turning, in turned units
+  const q = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].map(([x, y]) => rotPt({ x, y }, r)), xs = q.map(p => p.x), ys = q.map(p => p.y);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+function fit() {
+  const b = rotBounds(sheetBox(sheet), rot()), pad = 10;
+  view.s = Math.min((W - 2 * pad) / (b.x1 - b.x0), (H - 2 * pad) / (b.y1 - b.y0));
+  view.x = (W - (b.x1 - b.x0) * view.s) / 2 - b.x0 * view.s; view.y = (H - (b.y1 - b.y0) * view.s) / 2 - b.y0 * view.s;
+  view.fitted = true;
+}
+function resize() {
+  const r = $("wrap").getBoundingClientRect(); DPR = Math.min(window.devicePixelRatio || 1, 3);
+  if (TOP != null && r.top !== TOP) view.y -= r.top - TOP;   // the top bar grew or shrank: keep the print still on the screen
+  TOP = r.top;
+  if (r.width === W && r.height === H) { draw(); return; }
+  W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  planCache = null; if (!view.fitted || !doc) { if (doc) fit(); }
+  draw();
+}
+new ResizeObserver(resize).observe($("wrap"));
+
+/* ---------------------------------------------------------------- drawing */
+let printMode = LS.get("draw.print", "faded");   // normal / faded / off
+/* Steven 2026-10-08: icons are part of the print, so they grow and shrink with it when zooming. Their size is set once
+   per print with "Icon size" (asked after the first icon is placed) and kept in doc.iconSize (half-size in print units). */
+const ICON = 6;
+const iconSize = () => (doc && doc.iconSize) || ICON;
+/* Steven 2026-10-10: length words have their own size (print units, so screen and PDF match); set with the slider when a line is tapped */
+const lenSize = () => (doc && doc.lenSize) || iconSize() * 0.35;
+const nameSize = () => (doc && doc.nameSize) || iconSize();   // icon names too (Steven 2026-10-10)
+/* Steven 2026-10-10: each icon type has its own size (resizing vaults leaves lockboxes alone). doc.typeSize[kind]; Icon size is the default. */
+const typeSize = k => ((doc && doc.typeSize) || {})[k] || iconSize();
+const zOf = (it, z) => z * typeSize(it.k) / iconSize();
+const iconPx = s => Math.max(1.5, iconSize() * s);
+let planPaths = null, planCache = null;
+function planGroups() {
+  if (planPaths && planPaths.plan === plan) return planPaths.g;
+  const m = new Map();
+  for (const [col, w, pts] of plan.lines || []) {
+    const k = col + "|" + w; let e = m.get(k); if (!e) { e = { col, w, p: new Path2D() }; e.p.__pts = []; m.set(k, e); }
+    e.p.__pts.push(pts); e.p.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) e.p.lineTo(pts[i], pts[i + 1]);
+  }
+  planPaths = { plan, g: [...m.values()] }; return planPaths.g;
+}
+/* Steven 2026-10-08: street names (and any other words on the print) can be moved on this drawing only.
+   Letters stacked one above the other (R I V E R B E N D) move together as one word. Moves are kept in doc.textMoves {key: [dx, dy]}. */
+let tgCache = null;
+function textGroups() {
+  if (tgCache && tgCache.plan === plan) return tgCache.g;
+  const T = (plan && plan.texts) || [], g = [];
+  for (let i = 0; i < T.length; i++) {
+    const t = T[i], last = g[g.length - 1], lt = last && T[last.idx[last.idx.length - 1]];
+    const stacked = lt && String(t[2]).length === 1 && String(lt[2]).length === 1 && t[4] === lt[4] && t[3] === lt[3] && Math.abs(t[0] - lt[0]) < t[3] * 0.4 && t[1] > lt[1] && t[1] - lt[1] < t[3] * 2.4;
+    if (stacked) last.idx.push(i); else g.push({ key: i + "|" + t[2], idx: [i] });
+  }
+  for (const w of g) {   // a box around the word, in print units
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const i of w.idx) { const [x, y, t, size, , rot] = T[i], z = size || 8, len = String(t).length * z * 0.62, a = -(rot || 0) * Math.PI / 180;
+      for (const [px, py] of [[0, 0], [len, 0], [0, -z], [len, -z]]) { const qx = x + px * Math.cos(a) - py * Math.sin(a), qy = y + px * Math.sin(a) + py * Math.cos(a); x0 = Math.min(x0, qx); y0 = Math.min(y0, qy); x1 = Math.max(x1, qx); y1 = Math.max(y1, qy); } }
+    w.box = { x0, y0, x1, y1 };
+    w.text = w.idx.map(i => T[i][2]).join(w.idx.length > 1 ? "" : " ");
+  }
+  tgCache = { plan, g }; return g;
+}
+const moveOf = w => { const m = ((doc && doc.textMoves) || {})[w.key] || []; return [m[0] || 0, m[1] || 0, m[2] || 0]; };   // [dx, dy, turn in degrees]
+const wCenter = w => ({ x: (w.box.x0 + w.box.x1) / 2, y: (w.box.y0 + w.box.y1) / 2 });
+function paintPlan(g, s, alpha, skip) {   // g is already set to print units; skip = a word being dragged (drawn on its own)
+  if (!plan || alpha <= 0) return;
+  g.save(); g.globalAlpha = alpha;
+  if (plan.img) g.drawImage(plan.img, 0, 0, plan.size[0], plan.size[1]);
+  g.lineCap = "butt"; g.lineJoin = "bevel";
+  for (const e of planGroups()) { g.strokeStyle = e.col; g.lineWidth = Math.max(e.w, 0.7 / s); g.stroke(e.p); }
+  g.textBaseline = "alphabetic"; g.textAlign = "left";
+  for (const w of textGroups()) { if (w !== skip) paintWord(g, w); }
+  g.restore();
+}
+function paintWord(g, w) {
+  const [dx, dy, r] = moveOf(w), c = wCenter(w);
+  g.save(); g.translate(dx, dy);
+  if (r) { g.translate(c.x, c.y); g.rotate(r * Math.PI / 180); g.translate(-c.x, -c.y); }
+  for (const i of w.idx) {
+    const [x, y, t, size, col, rot] = plan.texts[i];
+    g.save(); g.translate(x + dx, y + dy); if (rot) g.rotate(-rot * Math.PI / 180);
+    g.fillStyle = col || "#333"; g.font = `${size || 8}px sans-serif`; g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillText(t, 0, 0); g.restore();
+  }
+  g.restore();
+}
+const printAlpha = () => printMode === "off" ? 0 : printMode === "faded" ? 0.35 : 1;
+function drawPlanLayer(quick) {
+  const key = [view.x, view.y, view.s, W, H, printMode, wordsVer, dragWord ? dragWord.key : "", sheet ? sheet.id : "", rot()].join("|");
+  if (quick && planCache && planCache.key !== key && planCache.mode === printMode) {   // fingers moving: slide the last picture, the sharp one follows
+    const L = planCache.v, k = view.s / L.s;
+    ctx.drawImage(planCache.c, view.x - L.x * k, view.y - L.y * k, W * k, H * k); return;
+  }
+  if (!planCache || planCache.key !== key) {
+    const c = planCache && planCache.c.width === cv.width && planCache.c.height === cv.height ? planCache.c : Object.assign(document.createElement("canvas"), { width: cv.width, height: cv.height });
+    const g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+    g.setTransform(DPR, 0, 0, DPR, 0, 0); g.translate(view.x, view.y); g.scale(view.s, view.s); g.rotate(rot() * Math.PI / 180);
+    paintPlan(g, view.s, printAlpha(), dragWord);
+    planCache = { key, c, mode: printMode, v: { x: view.x, y: view.y, s: view.s } };
+  }
+  ctx.drawImage(planCache.c, 0, 0, W, H);
+  if (dragWord) { ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.translate(view.x, view.y); ctx.scale(view.s, view.s); ctx.rotate(rot() * Math.PI / 180); ctx.globalAlpha = Math.max(printAlpha(), 0.6); paintWord(ctx, dragWord); ctx.restore(); }
+}
+let wordsVer = 0, dragWord = null;
+function wordCorners(w) {   // the word's box on screen, turned with the word
+  const [dx, dy, r] = moveOf(w), c = wCenter(w), a = r * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), B = w.box;
+  return [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]].map(([x, y]) => toScreen({ x: c.x + (x - c.x) * cs - (y - c.y) * sn + dx, y: c.y + (x - c.x) * sn + (y - c.y) * cs + dy }));
+}
+function wordBoxS(w) { const q = wordCorners(w), xs = q.map(p => p.x), ys = q.map(p => p.y); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; }
+let selWord = null;
+function hitWord(p) {
+  let best = null, ba = Infinity;
+  for (const w of textGroups()) { const b = wordBoxS(w), pad = 6;
+    if (p.x >= b.x0 - pad && p.x <= b.x1 + pad && p.y >= b.y0 - pad && p.y <= b.y1 + pad) { const ar = (b.x1 - b.x0) * (b.y1 - b.y0); if (ar < ba) { ba = ar; best = w; } } }
+  return best;
+}
+
+function iconShape(g, kd, z) {
+  const c = kd.color; g.strokeStyle = c; g.fillStyle = c; g.lineWidth = Math.max(1.4, z * 0.17); g.lineJoin = "round";
+  const white = () => { g.fillStyle = "#fff"; g.fill(); g.fillStyle = c; g.stroke(); };
+  const letters = (t, r) => { g.fillStyle = c; g.font = `700 ${Math.round(r)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, 0, z * 0.06); };
+  switch (kd.shape) {
+    case "rect": g.fillRect(-z * 1.25, -z * 0.75, z * 2.5, z * 1.5); break;
+    case "tri": g.beginPath(); g.moveTo(0, -z * 1.05); g.lineTo(z * 1.05, z * 0.8); g.lineTo(-z * 1.05, z * 0.8); g.closePath(); g.fill(); break;
+    case "pole": case "riser": {
+      g.beginPath(); g.arc(0, 0, z * 0.9, 0, 7); white();
+      const a = z * 0.62; g.beginPath(); g.moveTo(-a, -a); g.lineTo(a, a); g.moveTo(a, -a); g.lineTo(-a, a); g.stroke();
+      if (kd.shape === "riser") {
+        g.beginPath(); g.arc(z * 0.95, -z * 0.95, z * 0.5, 0, 7); white();
+        g.font = `700 ${Math.round(z * 0.62)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("R", z * 0.95, -z * 0.92);
+      }
+      break;
+    }
+    case "ped": g.beginPath(); g.rect(-z * 0.85, -z * 0.85, z * 1.7, z * 1.7); white();
+      g.beginPath(); g.moveTo(-z * 0.85, -z * 0.85); g.lineTo(z * 0.85, z * 0.85); g.lineTo(-z * 0.85, z * 0.85); g.closePath(); g.fill(); break;
+    case "box": { const t = kd.letter || "", w = Math.max(1.7, 0.75 + t.length * 0.62) * z; g.beginPath(); g.rect(-w / 2, -z * 0.85, w, z * 1.7); white(); letters(t, z * 1.05); break; }
+    case "circ": g.beginPath(); g.arc(0, 0, z * 0.95, 0, 7); white(); letters(kd.letter || "", z * (String(kd.letter || "").length > 1 ? 0.8 : 1.05)); break;
+    case "valve": g.beginPath(); g.arc(0, 0, z * 0.95, 0, 7); white();
+      g.beginPath(); g.moveTo(-z * 0.6, -z * 0.5); g.lineTo(z * 0.6, z * 0.5); g.lineTo(z * 0.6, -z * 0.5); g.lineTo(-z * 0.6, z * 0.5); g.closePath(); g.fill(); break;
+    case "hydrant": g.fillRect(-z * 1.05, -z * 0.22, z * 2.1, z * 0.44); g.fillRect(-z * 0.22, -z * 1.05, z * 0.44, z * 0.5);
+      g.beginPath(); g.arc(0, 0, z * 0.62, 0, 7); g.fill(); break;
+    case "amp": g.beginPath(); g.moveTo(z * 1.05, 0); g.lineTo(-z * 0.8, -z * 0.95); g.lineTo(-z * 0.8, z * 0.95); g.closePath(); g.fill(); break;
+    case "light": g.beginPath(); g.arc(0, 0, z * 0.45, 0, 7); g.fill(); g.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.moveTo(Math.cos(a) * z * 0.65, Math.sin(a) * z * 0.65); g.lineTo(Math.cos(a) * z * 1.05, Math.sin(a) * z * 1.05); } g.stroke(); break;
+    case "bowtie": g.beginPath(); g.moveTo(-z * 1.3, -z * 0.85); g.lineTo(0, 0); g.lineTo(-z * 1.3, z * 0.85); g.closePath();   // splice can (Steven 2026-10-20)
+      g.moveTo(z * 1.3, -z * 0.85); g.lineTo(0, 0); g.lineTo(z * 1.3, z * 0.85); g.closePath(); g.fill(); break;
+    case "diamond": g.beginPath(); g.moveTo(0, -z); g.lineTo(z, 0); g.lineTo(0, z); g.lineTo(-z, 0); g.closePath(); g.fill(); break;
+    default: g.beginPath(); g.arc(0, 0, z * 0.7, 0, 7); g.fill();
+  }
+}
+function paintIcon(g, it, p, z, selected) {
+  const kd = kindOf(it);
+  g.save(); g.translate(p.x, p.y); g.rotate(((it.rot || 0) + rot()) * Math.PI / 180);
+  if (selected) { g.save(); g.fillStyle = "rgba(255,210,0,.55)"; g.beginPath(); g.arc(0, 0, z * 1.9, 0, 7); g.fill(); g.restore(); }
+  iconShape(g, kd, z); g.restore();
+}
+function paintLabel(g, it, p, z, font) {
+  if (font < 5) return;   // too small to read when zoomed far out
+  const t = label(it); g.font = `700 ${font}px sans-serif`; g.textAlign = "left"; g.textBaseline = "middle";
+  const x = p.x + z * (kindOf(it).shape === "riser" ? 1.8 : 1.45), y = p.y - z * 1.05;
+  g.lineWidth = Math.max(3, font * 0.28); g.strokeStyle = "rgba(255,255,255,.95)"; g.lineJoin = "round"; g.strokeText(t, x, y);
+  g.fillStyle = "#111"; g.fillText(t, x, y);
+}
+const itemById = id => doc.items.find(i => i.id === id);
+function linePts(ln) {   // print points, ends glued to the two icons
+  const a = itemById(ln.a), b = itemById(ln.b), out = [];
+  if (a) out.push({ x: a.x, y: a.y });
+  for (let i = 0; i < (ln.pts || []).length; i += 2) out.push({ x: ln.pts[i], y: ln.pts[i + 1] });
+  if (b) out.push({ x: b.x, y: b.y });
+  return out;
+}
+function paintLine(g, pts, lk, wmul, selected) {
+  if (pts.length < 2) return;
+  g.save(); g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y));
+  if (selected) { g.strokeStyle = "rgba(255,210,0,.7)"; g.lineWidth = (lk.w + 8) * wmul; g.stroke(); }
+  g.strokeStyle = lk.color; g.lineWidth = lk.w * wmul; g.setLineDash((DASH[lk.dash] || []).map(v => v * wmul)); g.stroke();
+  g.restore();
+}
+/* Steven 2026-10-09: tap a line and type its length; it shows on the middle of the line (screen and PDF). */
+const lenText = ln => { const t = String(ln.len || "").trim(); return !t ? "" : /^[\d.,]+$/.test(t) ? t + " ft" : t; };
+function lenSpot(pts) {   // middle of a line and its slope, turned so the words never read upside down
+  let tot = 0; for (let i = 1; i < pts.length; i++) tot += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  let half = tot / 2, i = 1;
+  for (; i < pts.length - 1; i++) { const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); if (half <= d) break; half -= d; }
+  const p = pts[i - 1], q = pts[i], d = Math.hypot(q.x - p.x, q.y - p.y) || 1, x = p.x + (q.x - p.x) * half / d, y = p.y + (q.y - p.y) * half / d;
+  let a = Math.atan2(q.y - p.y, q.x - p.x); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
+  return { x, y, a };
+}
+function paintLen(g, pts, t, font, color) {
+  if (!t || pts.length < 2 || font < 5) return;
+  const { x, y, a } = lenSpot(pts);
+  // Steven 2026-10-12: the footage sits IN the line: a white gap cut in the line with the number in it
+  g.save(); g.translate(x, y); g.rotate(a); g.font = `700 ${font}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  const tw = g.measureText(t).width, pad = font * 0.3;
+  g.fillStyle = "#fff"; g.fillRect(-tw / 2 - pad, -font * 0.7, tw + pad * 2, font * 1.4);
+  g.fillStyle = color || "#111"; g.fillText(t, 0, 0); g.restore();
+}
+const feet = pts => { if (!ppf) return null; let d = 0; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); return d / ppf; };
+
+let mode = "view", placeKind = null, lineKind = LS.get("draw.lk", "c2"), lineStyle = LS.get("draw.ls", "free"), cur = null, sel = null, hover = null;
+let drawQueued = false, settleT = null;
+function drawSoon() {
+  clearTimeout(settleT); settleT = setTimeout(() => draw(), 180);
+  if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(true); });
+}
+function draw(quick) {
+  if (!W) return;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  if (!doc) return;
+  if (!view.fitted) fit();
+  const clip = sheet && sheet.type === "bldg";
+  if (clip) {   // a building as-built: only its own part of the print, the rest grey
+    ctx.fillStyle = "#d9dedb"; ctx.fillRect(0, 0, W, H); ctx.save();
+    const b = sheet.box, q = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => toScreen({ x, y }));
+    ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.clip();
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  }
+  drawPlanLayer(quick);
+  const lks = lineKinds(), z = iconPx(view.s), font = z * 0.95;
+  const alpha = (o, isLine) => { const v = vis(o, isLine); ctx.globalAlpha = v === "faded" ? FADE : 1; return v !== "off"; };
+  for (const ln of doc.lines) if (alpha(ln, true)) paintLine(ctx, linePts(ln).map(toScreen), lks[ln.k] || DEF_LINES.c2, 1, sel && sel.type === "line" && sel.id === ln.id);
+  ctx.globalAlpha = 1;
+  if (cur) {
+    const a = itemById(cur.a), pts = [a ? { x: a.x, y: a.y } : null, ...chunk(cur.pts)].filter(Boolean).map(toScreen);
+    if (hover) pts.push(hover);
+    paintLine(ctx, pts, lks[cur.k] || DEF_LINES.c2, 1, false);
+    ctx.fillStyle = (lks[cur.k] || DEF_LINES.c2).color;
+    if (lineStyle === "dots") for (const q of pts.slice(1, hover ? -1 : undefined)) { ctx.beginPath(); ctx.arc(q.x, q.y, 4.5, 0, 7); ctx.fill(); }
+  }
+  if (mode === "words" && plan) { ctx.save(); ctx.strokeStyle = "rgba(11,110,79,.55)"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+    for (const w of textGroups()) { const b = wordBoxS(w); if (b.x1 - b.x0 < 6 && b.y1 - b.y0 < 6 && w !== selWord) continue;
+      const q = wordCorners(w); ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath();
+      if (w === selWord) { ctx.save(); ctx.setLineDash([]); ctx.fillStyle = "rgba(255,210,0,.35)"; ctx.fill(); ctx.strokeStyle = "#0b6e4f"; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore(); } else ctx.stroke(); }
+    ctx.restore(); }
+  for (const ln of doc.lines) if (alpha(ln, true)) paintLen(ctx, linePts(ln).map(toScreen), lenText(ln), (ln.lenSize || lenSize()) * view.s, "#111");
+  for (const it of doc.items) if (alpha(it, false)) paintIcon(ctx, it, toScreen(it), zOf(it, z), (sel && sel.type === "icon" && sel.id === it.id) || (cur && cur.a === it.id));
+  for (const it of doc.items) if (alpha(it, false)) paintLabel(ctx, it, toScreen(it), zOf(it, z), (it.nameSize || nameSize()) * view.s);
+  ctx.globalAlpha = 1;
+  if (clip) ctx.restore();
+  if (ppf) scaleBar();
+}
+const chunk = a => { const o = []; for (let i = 0; i < (a || []).length; i += 2) o.push({ x: a[i], y: a[i + 1] }); return o; };
+function scaleBar() {
+  const per = view.s * ppf; let ft = 1; for (const f of [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]) { ft = f; if (f * per >= 70) break; }
+  const w = ft * per, x = 10, y = H - 14;
+  ctx.save(); ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillRect(x - 4, y - 18, w + 50, 26);
+  ctx.strokeStyle = "#111"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y - 6); ctx.stroke();
+  ctx.fillStyle = "#111"; ctx.font = "600 12px sans-serif"; ctx.textBaseline = "alphabetic"; ctx.textAlign = "left"; ctx.fillText(ft + " ft", x + w + 6, y); ctx.restore();
+}
+
+/* ---------------------------------------------------------------- changes, undo, saving */
+let undo = [];
+const snap = () => JSON.stringify({ kinds: doc.kinds, lineKinds: doc.lineKinds, items: doc.items, lines: doc.lines, textMoves: doc.textMoves || {}, iconSize: doc.iconSize || null, lenSize: doc.lenSize || null, nameSize: doc.nameSize || null, typeSize: doc.typeSize || {} });
+function before() { undo.push(snap()); if (undo.length > 60) undo.shift(); }
+function changed() {
+  kCache = lCache = null; wordsVer++;
+  for (const it of doc.items) stamp(it);
+  doc.project = projName; doc.updated = Date.now(); LS.set("drawn." + slug, doc); scheduleSave(); draw(); renderSel();
+}
+$("t-undo").onclick = () => {
+  if (cur) { if (cur.pts.length) cur.pts.splice(-2, 2); else cur = null; showHint(); draw(); return; }
+  const s = undo.pop(); if (!s) { toast("Nothing to undo"); return; }
+  Object.assign(doc, JSON.parse(s)); sel = null; changed(); toast("Undone");
+};
+let sha = null, saveT = null, saving = false, again = false;
+function setSave(t) { $("save").textContent = t; }
+function scheduleSave() { setSave("Saved on this iPad"); clearTimeout(saveT); saveT = setTimeout(saveNow, 1500); }
+async function saveNow() {
+  if (!gh.on()) { setSave("Saved on this iPad"); return; }
+  if (saving) { again = true; return; }
+  saving = true; const path = `gps/drawn/${slug}.json`, msg = `Draw as-built: ${projName}`;
+  try {
+    if (sha == null) { const m = await gh.get(path); sha = m ? m.sha : ""; }
+    let r;
+    try { r = await gh.put(path, doc, sha || undefined, msg); }
+    catch (e) { if (e.status !== 409 && e.status !== 422) throw e; const m = await gh.get(path); sha = m ? m.sha : ""; r = await gh.put(path, doc, sha || undefined, msg); }
+    sha = r.content.sha; setSave("Saved");
+  } catch (e) { setSave("Not sent yet · kept on this device"); clearTimeout(saveT); saveT = setTimeout(saveNow, 20000); }
+  saving = false; if (again) { again = false; saveNow(); }
+}
+
+/* ---------------------------------------------------------------- loading */
+async function loadPlanFromCustom(c) {
+  const pr = c && c.print; if (!pr) return null;
+  let got = await idbGet("print." + slug);
+  if ((!got || got.t !== pr.t) && gh.on()) {
+    try { got = pr.kind === "dxf" ? { t: pr.t, plan: await gh.get(pr.path, true) } : { t: pr.t, blob: await gh.get(pr.path, "blob") }; } catch { }
+  }
+  if (!got) return null;
+  if (got.plan) return got.plan;
+  const img = new Image(); await new Promise(ok => { img.onload = ok; img.onerror = ok; img.src = URL.createObjectURL(got.blob); });
+  return { size: pr.size, lines: [], texts: [], img };
+}
+function collectNames(job, rd) {
+  const out = [], add = (name, kind) => { if (name && !out.some(o => o.name === name)) out.push({ name, kind: kind || "" }); };
+  const ren = (rd && rd.printRen) || {}, del = (rd && rd.printDel) || {};
+  for (const i of (job && job.items) || []) { if (i.drawn || (del[i.name] && del[i.name].on)) continue; add(ren[i.name] && ren[i.name].to || i.name, i.kind); }
+  for (const e of (rd && rd.extra) || []) add(e.name, e.kind);
+  for (const [n, v] of Object.entries((rd && rd.items) || {})) if (!v.corner && !v.run) add(n, "");
+  names = out;
+}
+/* Steven 2026-10-09: dashes taken out of location names in GPS Shots (V-18 is now V 18): rename the icons here too. */
+function fixDrawnNames(rd) {
+  const fx = (rd && rd.nameFix) || {}; let n = 0;
+  for (const it of doc.items) for (const f of ["name", "gpsName"]) { const v = fx[it[f]]; if (v && v.to && v.to !== it[f]) { it[f] = v.to; n++; } }
+  return n > 0;
+}
+
+/* ---------- iPad app: project list, import, backup ---------- */
+const SEED = [];   // no job data is stored in the public repo: import it on the iPad
+async function seedIfNeeded() {
+  if (KV.get("seeded.v1")) return;
+  try {
+    for (const sl of SEED) {
+      const [job, plan, data, drawn] = await Promise.all(["job", "plan", "data", "drawn"].map(n => fetch(`seed/${sl}.${n}.json`).then(r => r.ok ? r.json() : null).catch(() => null)));
+      if (job) LS.set("job." + sl, job); if (plan) LS.set("plan." + sl, plan); if (data) LS.set("data." + sl, data);
+      if (drawn && !KV.get("gps.drawn." + sl)) LS.set("drawn." + sl, drawn);
+    }
+    KV.set("seeded.v1", "1");
+  } catch {}
+}
+function projectSlugs() {
+  const set = new Set();
+  for (const k of Object.keys(KV.mem)) { const m = k.match(/^gps\.(job|data|drawn|plan)\.(.+)$/); if (m) set.add(m[2]); }
+  return [...set].sort();
+}
+function showHome() {
+  $("back").hidden = true; $("proj").textContent = "Projects on this iPad"; $("save").textContent = "Stored on this iPad";
+  $("wrap").hidden = true; const tl = $("tools"); if (tl) tl.hidden = true; $("list").hidden = false;
+  const el = $("list"), P = projectSlugs();
+  el.innerHTML = `<h2>Projects</h2>
+    <div class="top"><button class="primary" id="h-imp">Import project files</button><button id="h-bak">Back up everything</button><button id="h-res">Restore backup</button></div>
+    <input type="file" id="h-f1" accept=".json,application/json" multiple hidden><input type="file" id="h-f2" accept=".json,application/json" hidden>
+    ${P.length ? P.map(sl => { const j = LS.get("job." + sl, null), d = LS.get("data." + sl, null), w = LS.get("drawn." + sl, null);
+      const nm = (j && j.name) || (d && d.project) || (w && w.project) || sl.replace(/-/g, " ");
+      return `<div class="sh"><button class="open" data-o="${esc(sl)}"><b>${esc(nm)}</b><span>${LS.get("plan." + sl, null) || (j && j.plan) ? "Print loaded" : "No print yet"} · ${w && w.sheets ? w.sheets.length + " as-builts" : "nothing drawn yet"}</span></button><button class="act danger" data-d="${esc(sl)}">Remove</button></div>`; }).join("") : `<p class="small">No projects yet. Tap Import project files and pick the job, print and readings files.</p>`}
+    <p class="small">Everything is stored on this iPad only. Use Back up everything now and then and keep the file somewhere safe.</p>`;
+  for (const b of el.querySelectorAll("[data-o]")) b.onclick = () => { location.href = "./?p=" + encodeURIComponent(b.dataset.o); };
+  for (const b of el.querySelectorAll("[data-d]")) b.onclick = () => {
+    if (!confirm("Remove this project and its as-builts from this iPad? Back up first if unsure.")) return;
+    for (const k of Object.keys(KV.mem)) if (k.endsWith("." + b.dataset.d) && /^gps\.(job|data|drawn|plan)\./.test(k)) KV.del(k);
+    showHome();
+  };
+  $("h-imp").onclick = () => $("h-f1").click(); $("h-res").onclick = () => $("h-f2").click();
+  $("h-f1").onchange = async e => { const n = await importFiles([...e.target.files]); toast(n ? n + " file(s) imported" : "Nothing recognised"); showHome(); };
+  $("h-f2").onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (d.format !== "asbuilt-ipad-backup") throw 0;
+      if (!confirm("Restore this backup? Projects with the same name are replaced.")) return; for (const [k, v] of Object.entries(d.kv)) KV.set(k, v); toast("Backup restored"); showHome(); } catch { toast("That is not a backup file"); } };
+  $("h-bak").onclick = backupAll;
+}
+async function importFiles(files) {
+  let n = 0;
+  for (const f of files) {
+    let d; try { d = JSON.parse(await f.text()); } catch { continue; }
+    if (/clean-only/i.test(f.name)) continue;
+    const base = f.name.replace(/\.plan\.json$|\.json$/i, "").replace(/\.plan.*$/i, "");
+    const sl = (d && d.slug) || base;
+    if (d && d.format === "asbuilt-ipad-backup") { for (const [k, v] of Object.entries(d.kv)) KV.set(k, v); n++; continue; }
+    if (d && Array.isArray(d.sheets)) { LS.set("drawn." + sl, d); n++; }
+    else if (d && d.controls) { LS.set("data." + sl, d); n++; }
+    else if (d && d.size && d.origin && (d.lines || d.texts)) { LS.set("plan." + sl, d); n++; }
+    else if (d && (d.buildings || d.items) && d.name) { LS.set("job." + sl, d); n++; }
+  }
+  return n;
+}
+async function backupAll() {
+  const kv = {}; for (const [k, v] of Object.entries(KV.mem)) if (/^gps\./.test(k)) kv[k] = v;
+  const name = "as-built-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+  const file = new File([JSON.stringify({ format: "asbuilt-ipad-backup", v: 1, kv })], name, { type: "application/json" });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e) { if (e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+async function load() {
+  if (!slug) { await seedIfNeeded(); showHome(); return; }
+  await seedIfNeeded();
+  const custom = LS.get("custom", []) || [], c = custom.find(x => x.slug === slug);
+  job = LS.get("job." + slug, null); rdata = LS.get("data." + slug, null);
+  projName = (job && job.name) || (c && c.name) || slug.replace(/-/g, " ");
+  $("proj").textContent = projName;
+  doc = LS.get("drawn." + slug, null) || newDoc(); kCache = lCache = null;
+  if (job && job.plan) { plan = job.plan; ppf = job.pt_per_ft || 0; }
+  const lp = LS.get("plan." + slug, null); if (lp) { plan = lp; ppf = (job && job.pt_per_ft) || ppf || 0; }
+  else if (c && c.print) plan = await loadPlanFromCustom(c);
+  collectNames(job, rdata);
+  view.fitted = false; planCache = null; renderList();
+  if (!gh.on()) { setSave("Saved on this iPad"); if (!plan) $("proj").textContent = projName + " · no print loaded (use Import on the project list)"; if (ensureSheets()) saveDoc(); return; }
+  setSave("Loading…");
+  try {
+    const [j, np, rd, dm] = await Promise.all([
+      c && !job ? null : gh.get(`gps/jobs/${slug}.json`, true).catch(() => null),
+      gh.get(`gps/prints/${slug}.plan.json`, true).catch(() => null),
+      gh.get(`gps/readings/${slug}.json`, true).catch(() => null),
+      gh.get(`gps/drawn/${slug}.json`),
+    ]);
+    if (j) { job = j; projName = j.name || projName; ppf = j.pt_per_ft || ppf; }
+    const p2 = np || (j && j.plan) || null;   // the replacement print (800 Sylvan page 1 for Garden Homes) wins, same as GPS Shots
+    if (p2 && (!plan || String(p2.origin) !== String(plan.origin) || p2.size[0] !== plan.size[0])) { plan = p2; view.fitted = false; planCache = null; }
+    if (!plan && c && c.print) { plan = await loadPlanFromCustom(c); view.fitted = false; }
+    if (rd) rdata = rd;
+    collectNames(job, rd);
+    sha = dm ? dm.sha : "";
+    const remote = dm ? JSON.parse(decodeB64(dm.content)) : null;
+    if (remote && (remote.updated || 0) > (doc.updated || 0)) { doc = Object.assign(newDoc(), remote); kCache = lCache = null; wordsVer++; LS.set("drawn." + slug, doc); setSave("Saved"); }
+    else if (doc.updated && (!remote || (remote.updated || 0) < doc.updated)) scheduleSave();
+    else setSave(remote ? "Saved" : "Nothing drawn yet");
+    if (fixDrawnNames(rd)) { doc.updated = Date.now(); LS.set("drawn." + slug, doc); kCache = lCache = null; wordsVer++; scheduleSave(); }
+    if (ensureSheets()) saveDoc();
+    $("proj").textContent = projName + (plan ? "" : " · no print found");
+  } catch (e) { setSave("Offline · using this device's copy"); ensureSheets(); }   // not saved: the newer copy on GitHub must not be overwritten
+  draw();
+}
+
+/* ---------------------------------------------------------------- touch, mouse */
+const ptrs = new Map(); let gest = null, pinch = null;
+const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+function hitIcon(p, skip) {
+  const z = iconPx(view.s); let best = null, bd = Infinity;
+  for (const it of doc.items) { if (it.id === skip || vis(it, false) === "off") continue; const q = toScreen(it), d = Math.hypot(q.x - p.x, q.y - p.y), lim = Math.max(zOf(it, z) * 1.5, 22); if (d < lim && d < bd) { bd = d; best = it; } }
+  return best;
+}
+function segDist(p, a, b) { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy; let t = L ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); }
+function hitLine(p) {
+  let best = null, bd = 14;
+  for (const ln of doc.lines) { if (vis(ln, true) === "off") continue; const q = linePts(ln).map(toScreen); for (let i = 1; i < q.length; i++) { const d = segDist(p, q[i - 1], q[i]); if (d < bd) { bd = d; best = ln; } } }
+  return best;
+}
+cv.addEventListener("pointerdown", e => {
+  if (!doc) return;
+  try { cv.setPointerCapture(e.pointerId); } catch { }
+  const p = pos(e); ptrs.set(e.pointerId, p);
+  if (ptrs.size === 2) {   // two fingers: zoom and move, and whatever one finger started is dropped
+    if (gest && gest.type === "free" && cur) { if (gest.made) cur = null; else cur.pts.length = gest.n; }
+    if (gest && gest.type === "move" && gest.it) { gest.it.x = gest.ox; gest.it.y = gest.oy; }
+    gest = null; hover = null;
+    const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, v: { x: view.x, y: view.y, s: view.s } };
+    return;
+  }
+  if (ptrs.size > 2) return;
+  gest = { type: "pan", start: p, last: p, moved: false, v: { x: view.x, y: view.y } };
+  if (mode === "line" && lineStyle === "free") {
+    const hit = hitIcon(p);
+    if (!cur && hit) { cur = { k: lineKind, a: hit.id, pts: [] }; gest.type = "free"; gest.made = true; gest.n = 0; showHint(); }
+    else if (cur) { gest.type = "free"; gest.n = cur.pts.length; }
+  } else if (mode === "words") {
+    const w = hitWord(p);
+    if (w) Object.assign(gest, { type: "word", w, m0: moveOf(w) });
+  } else if (mode === "view" && sel && sel.type === "icon") {
+    const hit = hitIcon(p);
+    if (hit && hit.id === sel.id) { const P = toPrint(p); Object.assign(gest, { type: "move", it: hit, ox: hit.x, oy: hit.y, dx: P.x - hit.x, dy: P.y - hit.y }); }
+  }
+});
+cv.addEventListener("pointermove", e => {
+  if (!doc) return;
+  const p = pos(e);
+  if (!ptrs.has(e.pointerId)) {   // mouse hovering while drawing dots: show the next piece
+    if (mode === "line" && cur && e.pointerType === "mouse") { hover = p; drawSoon(); }
+    return;
+  }
+  ptrs.set(e.pointerId, p);
+  if (pinch && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const s = Math.max(0.05, Math.min(60, pinch.v.s * d / pinch.d));
+    view.x = m.x - (pinch.m.x - pinch.v.x) * s / pinch.v.s; view.y = m.y - (pinch.m.y - pinch.v.y) * s / pinch.v.s; view.s = s;
+    drawSoon(); return;
+  }
+  if (!gest) return;
+  if (!gest.moved && Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 8) gest.moved = true;
+  if (!gest.moved) return;
+  if (gest.type === "pan") { view.x = gest.v.x + p.x - gest.start.x; view.y = gest.v.y + p.y - gest.start.y; drawSoon(); }
+  else if (gest.type === "word") {
+    doc.textMoves = doc.textMoves || {}; dragWord = gest.w;
+    const P0 = toPrint(gest.start), P1 = toPrint(p);   // in print units, so it also works on a turned building as-built
+    doc.textMoves[gest.w.key] = [gest.m0[0] + P1.x - P0.x, gest.m0[1] + P1.y - P0.y, gest.m0[2]]; drawSoon();
+  }
+  else if (gest.type === "move") { const P = toPrint(p); gest.it.x = P.x - gest.dx; gest.it.y = P.y - gest.dy; drawSoon(); }
+  else if (gest.type === "free") {
+    if (Math.hypot(p.x - gest.last.x, p.y - gest.last.y) >= 4) { const P = toPrint(p); cur.pts.push(P.x, P.y); gest.last = p; }
+    hover = null; drawSoon();
+  }
+});
+function endPtr(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  const p = pos(e); ptrs.delete(e.pointerId);
+  if (pinch) { if (ptrs.size < 2) pinch = null; draw(); return; }
+  const g = gest; gest = null; if (!g) return;
+  if (!g.moved) { if (g.type === "free" && g.made && cur && !cur.pts.length) { showHint(); draw(); return; } tap(p); return; }
+  if (g.type === "word") {
+    const now = doc.textMoves[g.w.key]; doc.textMoves[g.w.key] = g.m0; before(); doc.textMoves[g.w.key] = now;
+    dragWord = null; wordsVer++; selWord = g.w; changed(); showHint(); return;
+  }
+  if (g.type === "move") {
+    const nx = g.it.x, ny = g.it.y; g.it.x = g.ox; g.it.y = g.oy; before(); g.it.x = nx; g.it.y = ny; changed();
+  } else if (g.type === "free") {
+    const end = hitIcon(p, cur.a);
+    if (end) finishLine(end); else { showHint(); toast("End the line on an icon. Keep drawing from where you stopped."); }
+  }
+  draw();
+}
+cv.addEventListener("pointerup", endPtr);
+cv.addEventListener("pointercancel", e => { ptrs.delete(e.pointerId); pinch = null; gest = null; draw(); });
+cv.addEventListener("wheel", e => {
+  e.preventDefault(); const p = pos(e), k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), s = Math.max(0.05, Math.min(60, view.s * k));
+  view.x = p.x - (p.x - view.x) * s / view.s; view.y = p.y - (p.y - view.y) * s / view.s; view.s = s; drawSoon();
+}, { passive: false });
+
+function tap(p) {
+  const P = toPrint(p);
+  if (mode === "size") return;
+  if (mode === "words") { selWord = hitWord(p); if (!selWord) toast("Tap or drag a word in a dotted box"); showHint(); draw(); return; }
+  if (mode === "place") {
+    before();
+    const it = { id: uid(), k: placeKind, name: "", x: P.x, y: P.y, rot: 0 };
+    doc.items.push(it); draw();
+    nameDialog(it, true); return;
+  }
+  if (mode === "line") {
+    const hit = hitIcon(p, cur ? cur.a : null);
+    if (!cur) {
+      if (!hitIcon(p)) { toast("Start on an icon: tap the icon where the line begins"); return; }
+      cur = { k: lineKind, a: hitIcon(p).id, pts: [] }; showHint(); draw(); return;
+    }
+    if (hit) { finishLine(hit); return; }
+    cur.pts.push(P.x, P.y); showHint(); draw(); return;
+  }
+  const it = hitIcon(p);
+  if (it) { sel = { type: "icon", id: it.id }; renderSel(); draw(); return; }
+  const ln = hitLine(p);
+  if (ln) { sel = { type: "line", id: ln.id }; renderSel(); draw(); return; }
+  if (sel) { sel = null; renderSel(); draw(); }
+}
+function simplify(pts, tol) {   // fewer points from a finger drawing, same shape
+  if (pts.length <= 2) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [i, j] = st.pop(); let md = 0, mi = -1;
+    for (let k = i + 1; k < j; k++) { const d = segDist(pts[k], pts[i], pts[j]); if (d > md) { md = d; mi = k; } }
+    if (md > tol) { keep[mi] = 1; st.push([i, mi], [mi, j]); }
+  }
+  return pts.filter((_, k) => keep[k]);
+}
+function finishLine(end) {
+  const a = itemById(cur.a); if (!a || end.id === a.id) return;
+  let pts = chunk(cur.pts);
+  if (lineStyle === "free" && pts.length) {
+    const r = iconPx(view.s) * 1.2 / view.s;   // drop the bits drawn inside the start and end icons
+    pts = pts.filter(q => Math.hypot(q.x - a.x, q.y - a.y) > r && Math.hypot(q.x - end.x, q.y - end.y) > r);
+    pts = simplify([{ x: a.x, y: a.y }, ...pts, { x: end.x, y: end.y }], 2 / view.s).slice(1, -1);
+  }
+  before();
+  const ln = { id: uid(), k: cur.k, a: a.id, b: end.id, pts: pts.flatMap(q => [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]) };
+  doc.lines.push(ln); cur = null; hover = null;
+  const f = feet(linePts(ln));
+  toast(`${(lineKinds()[ln.k] || {}).name} from ${label(a)} to ${label(end)}${f != null ? " · " + Math.round(f) + " ft" : ""}`);
+  changed(); showHint();
+}
+
+/* ---------------------------------------------------------------- modes and the hint bar */
+function setMode(m) {
+  selWord = null;
+  if (m === "size" && doc.items.length) {   // show the newest icon big enough to judge, below the size bar
+    const it = doc.items[doc.items.length - 1];
+    if (iconPx(view.s) < 18) view.s = 24 / iconSize();
+    view.x = W / 2 - it.x * view.s; view.y = H * 0.65 - it.y * view.s;
+  }
+  mode = m; if (m !== "line") { cur = null; hover = null; } if (m !== "view") { sel = null; renderSel(); } showHint(); draw(); }
+function showHint() {
+  const h = $("hint"), t = $("hint-t"), b = $("hint-b");
+  $("t-icon").classList.toggle("on", mode === "place"); $("t-size").classList.toggle("on", mode === "size"); $("t-words").classList.toggle("on", mode === "words"); $("t-line").classList.toggle("on", mode === "line");
+  if (mode === "view") { h.hidden = true; return; }
+  h.hidden = false; b.innerHTML = "";
+  const btn = (txt, fn, cls) => { const x = document.createElement("button"); x.textContent = txt; if (cls) x.className = cls; x.onclick = fn; b.appendChild(x); };
+  if (mode === "size") {
+    const ft = () => ppf ? ` <span class="small">(about ${Math.max(1, Math.round(iconSize() * 2 / ppf))} ft across)</span>` : "";
+    t.innerHTML = `<b>Icon size for this print.</b> Make the icons the size you want. They then grow and shrink with the print when you zoom.<span id="sz-ft">${ft()}</span>`;
+    let s0 = null;
+    const setSz = (v, commit) => { if (s0 == null) s0 = snap(); doc.iconSize = Math.max(0.5, Math.min(80, v)); $("sz-r").value = Math.log(doc.iconSize); $("sz-ft").innerHTML = ft(); draw();
+      if (commit) { undo.push(s0); s0 = null; changed(); } };
+    btn("Smaller", () => setSz(iconSize() / 1.2, true));
+    const r = document.createElement("input"); r.type = "range"; r.id = "sz-r"; r.min = Math.log(0.5); r.max = Math.log(80); r.step = 0.01; r.value = Math.log(iconSize()); r.style.minWidth = "140px"; r.style.flex = "1";
+    r.oninput = () => setSz(Math.exp(+r.value), false); r.onchange = () => setSz(Math.exp(+r.value), true); b.appendChild(r);
+    btn("Bigger", () => setSz(iconSize() * 1.2, true));
+    btn("Done", () => setMode("view"), "primary");
+    return;
+  }
+  if (mode === "words") {
+    if (selWord) {   // Steven 2026-10-08: turn a word so it lines up with its road
+      const w = selWord;
+      t.innerHTML = `<b>${esc(w.text)}</b>: drag it to move it, or turn it to line up with the road.`;
+      let s0 = null;
+      const setR = (v, commit) => { if (s0 == null) s0 = snap(); const m = moveOf(w); let r = ((Math.round(v) + 180) % 360 + 360) % 360 - 180;
+        doc.textMoves = doc.textMoves || {}; doc.textMoves[w.key] = [m[0], m[1], r]; $("wr-t").textContent = r + "°"; $("wr-r").value = r; wordsVer++; draw();
+        if (commit) { undo.push(s0); s0 = null; changed(); } };
+      btn("⟲ 5°", () => setR(moveOf(w)[2] - 5, true));
+      const r = document.createElement("input"); r.type = "range"; r.id = "wr-r"; r.min = -180; r.max = 180; r.step = 1; r.value = moveOf(w)[2]; r.style.minWidth = "120px"; r.style.flex = "1";
+      r.oninput = () => setR(+r.value, false); r.onchange = () => setR(+r.value, true); b.appendChild(r);
+      btn("⟳ 5°", () => setR(moveOf(w)[2] + 5, true));
+      const tt = document.createElement("b"); tt.id = "wr-t"; tt.textContent = moveOf(w)[2] + "°"; b.appendChild(tt);
+      btn("Put this word back", () => { before(); delete doc.textMoves[w.key]; wordsVer++; changed(); showHint(); });
+      btn("Done", () => { selWord = null; showHint(); draw(); }, "primary");
+      return;
+    }
+    t.innerHTML = `Tap a street name or any word to turn it, or drag it to move it. This only changes your drawing, not the GPS print.`;
+    if (Object.keys(doc.textMoves || {}).length) btn("Put all words back", () => { if (!confirm("Put every word back where the print had it?")) return; before(); doc.textMoves = {}; wordsVer++; changed(); showHint(); });
+    btn("Done", () => setMode("view"), "primary");
+    return;
+  }
+  if (mode === "place") {
+    t.innerHTML = `Tap the print where the <b>${esc(kinds()[placeKind].name)}</b> goes. Two fingers to zoom.`;
+    btn("Done", () => setMode("view"));
+    return;
+  }
+  const ln = esc((lineKinds()[lineKind] || {}).name);
+  if (!cur) t.innerHTML = lineStyle === "free"
+    ? `<b>${ln}</b>: put your finger on the icon where it starts and draw to the icon where it ends.`
+    : `<b>${ln}</b>: tap the icon where it starts.`;
+  else t.innerHTML = lineStyle === "free"
+    ? `<b>${ln}</b>: keep drawing and end on an icon, or tap the end icon.`
+    : `<b>${ln}</b>: tap to add dots, then tap the icon where it ends.`;
+  btn(lineStyle === "free" ? "Switch to dots" : "Switch to freehand", () => { lineStyle = lineStyle === "free" ? "dots" : "free"; LS.set("draw.ls", lineStyle); showHint(); draw(); });
+  if (cur && cur.pts.length) btn("Undo last bit", () => { if (lineStyle === "dots") cur.pts.splice(-2, 2); else cur.pts.length = 0; showHint(); draw(); });
+  if (cur) btn("Cancel line", () => { cur = null; showHint(); draw(); });
+  btn("Done", () => setMode("view"), "primary");
+}
+document.addEventListener("keydown", e => {
+  if (!$("modal").hidden || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (e.key === "Escape") { if (cur) { cur = null; showHint(); draw(); } else setMode("view"); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && sel) { e.preventDefault(); delSel(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); $("t-undo").click(); }
+});
+
+/* ---------------------------------------------------------------- selected icon / line */
+function renderSel() {
+  const box = $("sel");
+  if (!sel || mode !== "view") { box.hidden = true; return; }
+  if (sel.type === "icon") {
+    const it = itemById(sel.id); if (!it) { sel = null; box.hidden = true; return; }
+    const link = it.gpsName && it.gpsName !== label(it) ? ` <span class="small">· same as ${esc(it.gpsName)}</span>` : "";
+    box.innerHTML = `<div class="row"><span class="nm">${esc(label(it))}${link}</span><span class="small">Drag the icon to move it</span></div>
+      <div class="row"><button id="r-l" aria-label="Turn left">⟲ 15°</button><input type="range" id="r-v" min="0" max="359" step="1" value="${Math.round(it.rot || 0)}"><button id="r-r" aria-label="Turn right">⟳ 15°</button><b id="r-t" style="min-width:44px;text-align:right">${Math.round(it.rot || 0)}°</b></div>
+      <div class="row"><button id="s-ren">Rename</button><button id="s-del" class="danger">Delete</button><button id="s-done" class="primary" style="margin-left:auto">Done</button></div>
+      ${sizeHtml("ts", `Icon size (every ${esc(kindOf(it).name)})`, typeSize(it.k), "")}
+      ${sizeHtml("ns", "Name size (this icon, also on the PDF)", it.nameSize || nameSize(), "Make all names this size")}`;
+    doc.typeSize = doc.typeSize || {};
+    sizeRow("ts", doc.typeSize, it.k, () => typeSize(it.k), null);
+    sizeRow("ns", it, "nameSize", () => it.nameSize || nameSize(), doc.items);
+    let rotSnap = null;
+    const setRot = (v, commit) => { if (!rotSnap) rotSnap = snap(); it.rot = ((Math.round(v) % 360) + 360) % 360; $("r-t").textContent = it.rot + "°"; $("r-v").value = it.rot; draw();
+      if (commit) { undo.push(rotSnap); rotSnap = null; changed(); } };
+    $("r-l").onclick = () => setRot((it.rot || 0) - 15, true);
+    $("r-r").onclick = () => setRot((it.rot || 0) + 15, true);
+    $("r-v").oninput = e => setRot(+e.target.value, false);
+    $("r-v").onchange = e => setRot(+e.target.value, true);
+    $("s-ren").onclick = () => nameDialog(it, false);
+  } else {
+    const ln = doc.lines.find(l => l.id === sel.id); if (!ln) { sel = null; box.hidden = true; return; }
+    const lks = lineKinds(), a = itemById(ln.a), b = itemById(ln.b), f = feet(linePts(ln));
+    box.innerHTML = `<div class="row"><span class="nm">${esc((lks[ln.k] || {}).name || "Line")}</span><span class="small">${esc(a ? label(a) : "?")} to ${esc(b ? label(b) : "?")}${f != null ? " · " + Math.round(f) + " ft" : ""}</span></div>
+      <div class="row"><select id="s-lk" aria-label="Line type">${Object.entries(lks).map(([k, v]) => `<option value="${k}"${k === ln.k ? " selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
+      <label class="small" style="display:flex;align-items:center;gap:6px">Length <input type="text" id="s-len" inputmode="decimal" value="${esc(ln.len || "")}" placeholder="${f != null ? Math.round(f) : "ft"}" autocomplete="off" style="width:90px;font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 8px"> ft</label>
+      <button id="s-del" class="danger">Delete</button><button id="s-done" class="primary" style="margin-left:auto">Done</button></div>
+      ${sizeHtml("ls", "Length size (this line, also on the PDF)", ln.lenSize || lenSize(), "Make all lengths this size")}`;
+    sizeRow("ls", ln, "lenSize", () => ln.lenSize || lenSize(), doc.lines);
+    $("s-lk").onchange = e => { before(); ln.k = e.target.value; changed(); };
+    let lenSnap = null;   // one undo step for the whole typed length
+    $("s-len").oninput = e => { if (!lenSnap) { before(); lenSnap = 1; } const v = e.target.value.trim(); if (v) ln.len = v; else delete ln.len; doc.updated = Date.now(); LS.set("drawn." + slug, doc); scheduleSave(); draw(); };   // not changed(): that redraws this box and drops the keyboard
+    $("s-len").onblur = () => { lenSnap = null; };
+  }
+  $("s-del").onclick = delSel;
+  $("s-done").onclick = () => { sel = null; renderSel(); draw(); };
+  box.hidden = false;
+}
+/* A− / slider / A+ for one icon's name or one line's length (Steven 2026-10-10: "when I click on a vault, I can resize the name").
+   Sizes are print units on the item (it.nameSize / ln.lenSize); "Make all … this size" sets the job default and clears the others. */
+const sizeHtml = (id, text, v, all) => `<div class="row"><span class="small" style="flex-basis:100%">${text}</span><button id="${id}-m" aria-label="Smaller">A−</button><input type="range" id="${id}-r" min="${Math.log(0.2)}" max="${Math.log(80)}" step="0.01" value="${Math.log(v)}"><button id="${id}-p" aria-label="Bigger">A+</button>${all ? `<button id="${id}-a">${all}</button>` : ""}</div>`;
+function sizeRow(id, obj, key, get, list) {
+  let s0 = null;
+  if (list) $(id + "-a").onclick = () => { before(); doc[key] = get(); for (const o of list) delete o[key]; changed(); toast("Done: all the same size"); };
+  const set = (v, commit) => { if (!s0) s0 = snap(); obj[key] = Math.max(0.2, Math.min(80, v)); $(id + "-r").value = Math.log(obj[key]); draw();
+    if (commit) { undo.push(s0); s0 = null; doc.updated = Date.now(); LS.set("drawn." + slug, doc); scheduleSave(); } };
+  $(id + "-m").onclick = () => set(get() / 1.25, true);
+  $(id + "-p").onclick = () => set(get() * 1.25, true);
+  $(id + "-r").oninput = e => set(Math.exp(+e.target.value), false);
+  $(id + "-r").onchange = e => set(Math.exp(+e.target.value), true);
+}
+function delSel() {
+  if (!sel) return;
+  if (sel.type === "icon") {
+    const it = itemById(sel.id), n = doc.lines.filter(l => l.a === sel.id || l.b === sel.id).length;
+    if (!confirm(`Delete ${label(it)}${n ? ` and the ${n} line${n > 1 ? "s" : ""} attached to it` : ""}?`)) return;
+    before(); doc.items = doc.items.filter(i => i.id !== sel.id); doc.lines = doc.lines.filter(l => l.a !== sel.id && l.b !== sel.id);
+  } else { before(); doc.lines = doc.lines.filter(l => l.id !== sel.id); }
+  sel = null; changed();
+}
+
+/* ---------------------------------------------------------------- dialogs */
+function openCard(html, page) { $("card").innerHTML = `<div class="pg">Page ${page}</div>` + html; $("modal").hidden = false; $("pg").textContent = "Page " + page; }
+function closeCard() { $("modal").hidden = true; $("pg").textContent = "Page D-1"; }
+$("modal").addEventListener("click", e => { if (e.target === $("modal")) { const c = $("card").querySelector("[data-cancel]"); if (c) c.click(); else closeCard(); } });
+const iconImg = (kd, size = 44) => {
+  const c = document.createElement("canvas"); c.width = c.height = size * 2; const g = c.getContext("2d");
+  g.scale(2, 2); g.translate(size / 2, size / 2); iconShape(g, kd, size * 0.3); return c.toDataURL();
+};
+
+// D-2: pick an icon (or edit them)
+let editIcons = false;
+function iconPicker() {
+  const ks = kinds(), by = {};
+  for (const [k, v] of Object.entries(ks)) (by[v.grp || "My icons"] = by[v.grp || "My icons"] || []).push([k, v]);
+  let html = `<h2>${editIcons ? "Tap an icon to rename or recolor it" : "Pick an icon"}</h2>`;
+  for (const g of GROUPS) { if (!by[g]) continue;
+    html += `<h3>${g}</h3><div class="grid">` + by[g].map(([k, v]) => `<button data-k="${k}"><img alt="" src="${iconImg(v)}">${esc(v.name)}</button>`).join("") + `</div>`; }
+  html += `<div class="acts">${editIcons ? `<button id="ip-new">+ New icon</button>` : ""}<button id="ip-edit">${editIcons ? "Done editing" : "Rename / color"}</button><button data-cancel id="ip-x">Close</button></div>`;
+  openCard(html, "D-2");
+  for (const b of $("card").querySelectorAll("[data-k]")) b.onclick = () => {
+    if (editIcons) { iconEditor(b.dataset.k); return; }
+    placeKind = b.dataset.k; closeCard(); setMode("place");
+  };
+  $("ip-edit").onclick = () => { editIcons = !editIcons; iconPicker(); };
+  $("ip-x").onclick = closeCard;
+  if (editIcons) $("ip-new").onclick = () => iconEditor(null);
+}
+$("t-icon").onclick = () => { if (mode === "place") { setMode("view"); return; } editIcons = false; iconPicker(); };
+
+// D-4: rename / recolor an icon, or make a new one
+function iconEditor(k) {
+  const ks = kinds(), isNew = !k, base = DEF_KINDS[k], v = Object.assign({ name: "", color: "#7b3fbf", shape: "dot", letter: "" }, k ? ks[k] : {});
+  const used = k ? doc.items.filter(i => i.k === k).length : 0;
+  const swatches = () => COLORS.map(c => `<button data-c="${c}" class="${c === v.color ? "on" : ""}" style="background:${c}" aria-label="${c}"></button>`).join("") + `<input type="color" id="ie-c" value="${v.color}" style="width:46px;height:40px;border:0;background:none">`;
+  const draw1 = () => { $("ie-prev").innerHTML = `<img alt="" src="${iconImg(v, 56)}" style="vertical-align:middle"> <b>${esc(v.name || "New icon")} 18</b> <span class="small">is how it shows on the print</span>`;
+    $("ie-sw").innerHTML = swatches(); for (const b of $("ie-sw").querySelectorAll("[data-c]")) b.onclick = () => { v.color = b.dataset.c; draw1(); };
+    $("ie-c").oninput = e => { v.color = e.target.value; draw1(); };
+    $("ie-lt").hidden = !/^(box|circ)$/.test(v.shape); };
+  openCard(`<h2>${isNew ? "New icon" : "Edit " + esc(ks[k].name)}</h2>
+    <label class="f"><span>Name</span><input type="text" id="ie-n" value="${esc(v.name)}" autocomplete="off"></label>
+    <label class="f"><span>Color</span></label><div class="sw" id="ie-sw"></div>
+    ${!base ? `<label class="f"><span>Shape</span></label><div class="seg" id="ie-sh">${Object.entries(SHAPES).map(([s, t]) => `<button data-s="${s}" class="${s === v.shape ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}
+    <label class="f" id="ie-lt"><span>Letters inside</span><input type="text" id="ie-l" value="${esc(v.letter || "")}" maxlength="3" autocomplete="off"></label>
+    <div class="preview" id="ie-prev"></div>
+    <div class="acts"><button class="primary" id="ie-ok">Save</button>${base && (doc.kinds || {})[k] ? `<button id="ie-reset">Put back original</button>` : ""}${!base && !isNew ? `<button class="danger" id="ie-del">Delete icon</button>` : ""}<button data-cancel id="ie-x">Cancel</button></div>`, "D-4");
+  draw1();
+  $("ie-n").oninput = e => { v.name = e.target.value; draw1(); };
+  $("ie-l").oninput = e => { v.letter = e.target.value.toUpperCase(); draw1(); };
+  for (const b of $("card").querySelectorAll("[data-s]")) b.onclick = () => { v.shape = b.dataset.s; for (const x of $("card").querySelectorAll("[data-s]")) x.classList.toggle("on", x === b); draw1(); };
+  $("ie-x").onclick = iconPicker;
+  $("ie-ok").onclick = () => {
+    const name = v.name.trim(); if (!name) { toast("Give it a name"); return; }
+    before(); doc.kinds = doc.kinds || {};
+    const key = k || "my-" + uid();
+    doc.kinds[key] = base ? { name, color: v.color, letter: v.letter } : { name, color: v.color, shape: v.shape, letter: v.letter, grp: "My icons", gk: name, gg: name };
+    if (base && !/^(box|circ)$/.test(base.shape)) delete doc.kinds[key].letter;
+    changed(); iconPicker();
+  };
+  if ($("ie-reset")) $("ie-reset").onclick = () => { before(); delete doc.kinds[k]; changed(); iconPicker(); };
+  if ($("ie-del")) $("ie-del").onclick = () => { if (used) { toast(`It's on the print ${used} time${used > 1 ? "s" : ""}. Delete those first.`); return; } before(); delete doc.kinds[k]; changed(); iconPicker(); };
+}
+
+// D-3: name the icon. The list offers the names the designer and GPS Shots already use for this type.
+function nameDialog(it, isNew) {
+  const kd = kindOf(it), mine = names.filter(n => (kd.match || []).includes(n.kind));
+  const taken = new Set(doc.items.filter(i => i !== it).map(i => i.gpsName));
+  openCard(`<h2>Name this ${esc(kd.name)}</h2>
+    <label class="f"><span>Name or number (for example 18)</span><input type="text" id="nd-n" value="${esc(it.name)}" autocomplete="off" autocapitalize="characters"></label>
+    <div class="preview" id="nd-p"></div>
+    ${mine.length ? `<h3>Names already in the designer</h3><div class="chips" id="nd-c"></div>` : ""}
+    <div class="acts"><button class="primary" id="nd-ok">${isNew ? "Place it" : "Save"}</button><button data-cancel id="nd-x">${isNew ? "Don't place it" : "Cancel"}</button></div>`, "D-3");
+  const inp = $("nd-n");
+  const upd = () => {
+    const t = { k: it.k, name: inp.value.trim() }, link = findName(t);
+    $("nd-p").innerHTML = t.name ? `On the print: <b>${esc(label(t))}</b><br><span class="small">${link ? (link === label(t) ? "Same location as in GPS Shots" : "Same location as <b>" + esc(link) + "</b> in the designer and GPS Shots") : "New location. GPS Shots will list it so you can GPS it."}</span>` : `<span class="small">Type the name. The print shows the type and the name, like “${esc(kd.name)} 18”.</span>`;
+    if ($("nd-c")) { const q = sq(t.name);
+      $("nd-c").innerHTML = mine.filter(n => !q || sq(n.name).includes(q)).slice(0, 60).map(n => `<button data-n="${esc(n.name)}"${taken.has(n.name) ? ' style="opacity:.5"' : ""}>${esc(n.name)}</button>`).join("");
+      for (const b of $("nd-c").querySelectorAll("[data-n]")) b.onclick = () => { inp.value = b.dataset.n; upd(); }; }
+  };
+  inp.oninput = upd; upd(); setTimeout(() => inp.focus(), 50);
+  inp.onkeydown = e => { if (e.key === "Enter") $("nd-ok").click(); };
+  $("nd-ok").onclick = () => {
+    const n = inp.value.trim(); if (!n) { toast("Type a name or number"); return; }
+    if (!isNew) before();
+    it.name = n; closeCard();
+    if (isNew && !doc.iconSize) { doc.iconSize = ICON; changed(); setMode("size"); sel = null; return; }   // first icon on this print: set how big icons are
+    if (isNew) { setMode("view"); sel = { type: "icon", id: it.id }; toast(`${label(it)} placed. Turn it below or drag it.`); }
+    changed();
+  };
+  $("nd-x").onclick = () => {
+    closeCard();
+    if (isNew) { doc.items = doc.items.filter(i => i !== it); undo.pop(); draw(); }
+  };
+}
+
+// D-5: pick a line type and how to draw it (or edit the types)
+let editLines = false;
+function linePicker() {
+  const lks = lineKinds();
+  const sw = v => `<span class="swl" style="border-top-color:${v.color};border-top-style:${v.dash === "dot" ? "dotted" : v.dash === "dash" ? "dashed" : "solid"}"></span>`;
+  openCard(`<h2>${editLines ? "Tap a line to rename or recolor it" : "Pick a line"}</h2>
+    <div class="list">${Object.entries(lks).map(([k, v]) => `<button data-k="${k}" class="${!editLines && k === lineKind ? "on" : ""}">${sw(v)} ${esc(v.name)}</button>`).join("")}</div>
+    ${editLines ? "" : `<h3>How to draw it</h3><div class="seg"><button data-st="free" class="${lineStyle === "free" ? "on" : ""}">Freehand with finger</button><button data-st="dots" class="${lineStyle === "dots" ? "on" : ""}">Dot to dot</button></div>
+    <p class="small">Lines always start on one icon and end on another, and stay attached when you move an icon.</p>`}
+    <div class="acts"><button id="lp-new">+ New conduit / line</button><button id="lp-edit">${editLines ? "Done editing" : "Rename / color"}</button><button data-cancel id="lp-x">Close</button></div>`, "D-5");
+  for (const b of $("card").querySelectorAll("[data-st]")) b.onclick = () => { lineStyle = b.dataset.st; LS.set("draw.ls", lineStyle); linePicker(); };
+  for (const b of $("card").querySelectorAll("[data-k]")) b.onclick = () => {
+    if (editLines) { lineEditor(b.dataset.k); return; }
+    lineKind = b.dataset.k; LS.set("draw.lk", lineKind); closeCard(); setMode("line");
+  };
+  $("lp-edit").onclick = () => { editLines = !editLines; linePicker(); };
+  $("lp-x").onclick = closeCard;
+  $("lp-new").onclick = () => lineEditor(null);
+}
+$("t-line").onclick = () => { if (mode === "line") { setMode("view"); return; } editLines = false; linePicker(); };
+
+// D-6: rename / recolor a line type, or make a new one
+function lineEditor(k) {
+  const lks = lineKinds(), base = DEF_LINES[k], v = Object.assign({ name: "", color: "#2e9d4f", w: 3, dash: "" }, k ? lks[k] : {});
+  const used = k ? doc.lines.filter(l => l.k === k).length : 0;
+  const prev = () => { const c = document.createElement("canvas"); c.width = 440; c.height = 40; const g = c.getContext("2d"); g.scale(2, 2);
+    paintLine(g, [{ x: 10, y: 10 }, { x: 210, y: 10 }], v, 1, false); $("le-prev").innerHTML = `<img alt="" src="${c.toDataURL()}" style="width:220px;height:20px;vertical-align:middle"> <b>${esc(v.name || "New line")}</b>`;
+    $("le-sw").innerHTML = COLORS.map(c => `<button data-c="${c}" class="${c === v.color ? "on" : ""}" style="background:${c}" aria-label="${c}"></button>`).join("") + `<input type="color" id="le-c" value="${v.color}" style="width:46px;height:40px;border:0;background:none">`;
+    for (const b of $("le-sw").querySelectorAll("[data-c]")) b.onclick = () => { v.color = b.dataset.c; prev(); };
+    $("le-c").oninput = e => { v.color = e.target.value; prev(); };
+    for (const b of $("card").querySelectorAll("[data-d]")) b.classList.toggle("on", b.dataset.d === v.dash); };
+  openCard(`<h2>${k ? "Edit " + esc(lks[k].name) : "New line"}</h2>
+    <label class="f"><span>Name</span><input type="text" id="le-n" value="${esc(v.name)}" autocomplete="off"></label>
+    <label class="f"><span>Color</span></label><div class="sw" id="le-sw"></div>
+    <label class="f"><span>Style</span></label><div class="seg"><button data-d="">Solid</button><button data-d="dash">Dashes</button><button data-d="dot">Dots</button></div>
+    <div class="preview" id="le-prev"></div>
+    <div class="acts"><button class="primary" id="le-ok">Save</button>${base && (doc.lineKinds || {})[k] ? `<button id="le-reset">Put back original</button>` : ""}${!base && k ? `<button class="danger" id="le-del">Delete line type</button>` : ""}<button data-cancel id="le-x">Cancel</button></div>`, "D-6");
+  prev();
+  $("le-n").oninput = e => { v.name = e.target.value; prev(); };
+  for (const b of $("card").querySelectorAll("[data-d]")) b.onclick = () => { v.dash = b.dataset.d; prev(); };
+  $("le-x").onclick = linePicker;
+  $("le-ok").onclick = () => {
+    const name = v.name.trim(); if (!name) { toast("Give it a name"); return; }
+    before(); doc.lineKinds = doc.lineKinds || {}; doc.lineKinds[k || "my-" + uid()] = { name, color: v.color, w: v.w || 3, dash: v.dash }; changed(); linePicker();
+  };
+  if ($("le-reset")) $("le-reset").onclick = () => { before(); delete doc.lineKinds[k]; changed(); linePicker(); };
+  if ($("le-del")) $("le-del").onclick = () => { if (used) { toast(`${used} line${used > 1 ? "s use" : " uses"} it. Delete those first.`); return; } before(); delete doc.lineKinds[k]; changed(); linePicker(); };
+}
+
+/* ---------------------------------------------------------------- print on/off, fit, picture */
+const PM = { normal: "Print: normal", faded: "Print: faded", off: "Print: hidden" };
+$("t-print").textContent = PM[printMode] || PM.faded;
+$("t-print").onclick = () => { printMode = printMode === "faded" ? "off" : printMode === "off" ? "normal" : "faded"; LS.set("draw.print", printMode); $("t-print").textContent = PM[printMode]; planCache = null; draw(); };
+$("t-words").onclick = () => { if (!plan || !(plan.texts || []).length) { toast("This print has no words to move"); return; } setMode(mode === "words" ? "view" : "words"); };
+$("t-size").onclick = () => setMode(mode === "size" ? "view" : "size");
+$("t-fit").onclick = () => { fit(); draw(); };
+/* Steven 2026-10-10: "everything needs to print sharp". VecCtx takes the same drawing calls as a canvas
+   but writes them into the PDF as lines, shapes and text (vector), so nothing goes fuzzy at 36 x 48.
+   It covers only what this page draws: paths, rect, arc, fillText, dashes, alpha, transforms, drawImage. */
+class VecCtx {
+  constructor(pdf, unit) {
+    this.pdf = pdf; this.m = [unit, 0, 0, unit, 0, 0]; this.st = []; this.path = [];
+    Object.assign(this, { fillStyle: "#000", strokeStyle: "#000", lineWidth: 1, lineCap: "butt", lineJoin: "miter", globalAlpha: 1, font: "10px sans-serif", textAlign: "left", textBaseline: "alphabetic", dash: [] });
+  }
+  save() { this.st.push({ m: this.m.slice(), fillStyle: this.fillStyle, strokeStyle: this.strokeStyle, lineWidth: this.lineWidth, lineCap: this.lineCap, lineJoin: this.lineJoin, globalAlpha: this.globalAlpha, font: this.font, textAlign: this.textAlign, textBaseline: this.textBaseline, dash: this.dash }); }
+  restore() { const o = this.st.pop(); if (o) Object.assign(this, o); }
+  transform(a, b, c, d, e, f) { const m = this.m; this.m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]]; }
+  translate(x, y) { this.transform(1, 0, 0, 1, x, y); }
+  scale(x, y) { this.transform(x, 0, 0, y, 0, 0); }
+  rotate(r) { const c = Math.cos(r), s = Math.sin(r); this.transform(c, s, -s, c, 0, 0); }
+  setTransform(a, b, c, d, e, f) { this.m = [a, b, c, d, e, f]; }
+  setLineDash(d) { this.dash = d || []; }
+  P(x, y) { const m = this.m; return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }
+  get k() { const m = this.m; return Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])); }
+  beginPath() { this.path = []; }
+  moveTo(x, y) { this.path.push([["M", ...this.P(x, y)]]); }
+  lineTo(x, y) { if (!this.path.length) return this.moveTo(x, y); this.path[this.path.length - 1].push(["L", ...this.P(x, y)]); }
+  closePath() { const sp = this.path[this.path.length - 1]; if (sp) sp.push(["Z"]); }
+  rect(x, y, w, h) { this.moveTo(x, y); this.lineTo(x + w, y); this.lineTo(x + w, y + h); this.lineTo(x, y + h); this.closePath(); }
+  arc(cx, cy, r, a0, a1) {
+    if (a1 - a0 >= Math.PI * 2) a1 = a0 + Math.PI * 2;
+    const n = Math.max(1, Math.ceil((a1 - a0) / (Math.PI / 2))), da = (a1 - a0) / n, kk = 4 / 3 * Math.tan(da / 4);
+    const pt = a => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    const [sx, sy] = pt(a0); if (this.path.length) this.lineTo(sx, sy); else this.moveTo(sx, sy);
+    for (let i = 0; i < n; i++) {
+      const b0 = a0 + i * da, b1 = b0 + da, [x0, y0] = pt(b0), [x3, y3] = pt(b1);
+      const c1 = this.P(x0 - kk * r * Math.sin(b0), y0 + kk * r * Math.cos(b0)), c2 = this.P(x3 + kk * r * Math.sin(b1), y3 - kk * r * Math.cos(b1));
+      this.path[this.path.length - 1].push(["C", ...c1, ...c2, ...this.P(x3, y3)]);
+    }
+  }
+  col(c) {   // "#rgb", "#rrggbb", "rgba(r,g,b,a)" -> [r,g,b,a]
+    c = String(c || "#000").trim(); let m;
+    if ((m = c.match(/^#([0-9a-f]{3})$/i))) return [...m[1]].map(h => parseInt(h + h, 16)).concat(1);
+    if ((m = c.match(/^#([0-9a-f]{6})$/i))) return [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)).concat(1);
+    if ((m = c.match(/rgba?\(([^)]+)\)/i))) { const v = m[1].split(",").map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; }
+    return [0, 0, 0, 1];
+  }
+  alpha(a) { const pdf = this.pdf, o = Math.max(0, Math.min(1, a * this.globalAlpha)); pdf.setGState(new pdf.GState({ opacity: o, "stroke-opacity": o })); }
+  emit() { const pdf = this.pdf; for (const sp of this.path) for (const op of sp) { if (op[0] === "M") pdf.moveTo(op[1], op[2]); else if (op[0] === "L") pdf.lineTo(op[1], op[2]); else if (op[0] === "C") pdf.curveTo(op[1], op[2], op[3], op[4], op[5], op[6]); else pdf.close(); } }
+  fill() { if (!this.path.length) return; const c = this.col(this.fillStyle); this.pdf.setFillColor(c[0], c[1], c[2]); this.alpha(c[3]); this.emit(); this.pdf.fill(); }
+  out(xs, ys) {   // Steven 2026-11-20: a building sheet leaves out the parts of the print that are off the sheet (smaller PDF)
+    const c = this.cull; if (!c) return false;
+    return Math.max(...xs) < c[0] || Math.min(...xs) > c[2] || Math.max(...ys) < c[1] || Math.min(...ys) > c[3];
+  }
+  stroke(p) {
+    if (p && p.__pts) { this.beginPath(); for (const a of p.__pts) {
+      if (this.cull) { const xs = [], ys = []; for (let i = 0; i < a.length; i += 2) { const [X, Y] = this.P(a[i], a[i + 1]); xs.push(X); ys.push(Y); } if (this.out(xs, ys)) continue; }
+      this.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) this.lineTo(a[i], a[i + 1]); } }
+    if (!this.path.length) return;
+    const pdf = this.pdf, c = this.col(this.strokeStyle), k = this.k; pdf.setDrawColor(c[0], c[1], c[2]); this.alpha(c[3]);
+    pdf.setLineWidth(this.lineWidth * k); pdf.setLineCap(this.lineCap === "round" ? "round" : this.lineCap === "square" ? "square" : "butt"); pdf.setLineJoin(this.lineJoin === "round" ? "round" : this.lineJoin === "bevel" ? "bevel" : "miter");
+    pdf.setLineDashPattern(this.dash.map(v => v * k), 0); this.emit(); pdf.stroke(); pdf.setLineDashPattern([], 0);
+  }
+  fillRect(x, y, w, h) { const p = this.path; this.beginPath(); this.rect(x, y, w, h); this.fill(); this.path = p; }
+  strokeRect(x, y, w, h) { const p = this.path; this.beginPath(); this.rect(x, y, w, h); this.stroke(); this.path = p; }
+  fontPx() { const m = String(this.font).match(/(\d+(?:\.\d+)?)px/); return m ? +m[1] : 10; }
+  fillText(t, x, y) {
+    t = String(t); if (!t) return; const pdf = this.pdf, px = this.fontPx(), k = this.k, size = px * k;
+    if (size * 72 < 0.5) return;
+    pdf.setFont("helvetica", /\b(6|7|8|9)00\b|bold/.test(this.font) ? "bold" : "normal"); pdf.setFontSize(size * 72);
+    const w = pdf.getTextWidth(t) / k, dx = this.textAlign === "center" ? -w / 2 : this.textAlign === "right" || this.textAlign === "end" ? -w : 0;
+    const dy = this.textBaseline === "middle" ? px * 0.35 : this.textBaseline === "top" || this.textBaseline === "hanging" ? px * 0.75 : this.textBaseline === "bottom" ? -px * 0.22 : 0;
+    const [X, Y] = this.P(x + dx, y + dy), m = this.m, ang = Math.atan2(m[1], m[0]);
+    if (this.cull && this.out([X - 2, X + 2], [Y - 2, Y + 2])) return;
+    const c = this.col(this.fillStyle); pdf.setTextColor(c[0], c[1], c[2]); this.alpha(c[3]);
+    pdf.text(t, X, Y, ang ? { angle: -ang * 180 / Math.PI } : {});
+  }
+  strokeText() {}
+  measureText(t) { const pdf = this.pdf; pdf.setFont("helvetica", /\b(6|7|8|9)00\b|bold/.test(this.font) ? "bold" : "normal"); pdf.setFontSize(this.fontPx() * 72); return { width: pdf.getTextWidth(String(t)) }; }
+  clipTo(pts) {   // keep what follows inside these points (ended with unclip)
+    const pdf = this.pdf; pdf.saveGraphicsState(); this.beginPath(); pts.forEach((q, i) => i ? this.lineTo(q.x, q.y) : this.moveTo(q.x, q.y)); this.closePath();
+    this.emit(); pdf.clip(); pdf.discardPath(); this.path = [];
+  }
+  unclip() { this.pdf.restoreGraphicsState(); }
+  drawImage(img, x, y, w, h) { const [X, Y] = this.P(x, y), [X2, Y2] = this.P(x + w, y + h); this.alpha(1); try { this.pdf.addImage(img, "PNG", X, Y, X2 - X, Y2 - Y); } catch (e) { } }
+}
+/* Steven 2026-10-08: Save PDF makes a big sheet (2026-10-09: 36 x 48 inches) (the drawing, a title line and a legend of what is used). */
+const JSPDF = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("couldn't load " + src)); document.head.appendChild(s); });
+// Steven 2026-11-20: Save PDF asks each time: this as-built, or all of them (one 36 x 48 page each, all landscape)
+$("t-save").onclick = () => {
+  if (!doc || !sheet) return;
+  const S = doc.sheets || [];
+  openCard(`<h2>Save PDF</h2><p class="small">36 x 48 inches, landscape.</p>
+    <div class="list"><button class="primary" id="sp-1">Just this one: ${esc(sheet.name)}</button>${S.length > 1 ? `<button id="sp-all">All ${S.length} as-builts, one page each</button>` : ""}</div>
+    <div class="acts"><button data-cancel id="sp-x">Cancel</button></div>`, "D-10");
+  $("sp-1").onclick = () => { closeCard(); makePdf([sheet]); };
+  if ($("sp-all")) $("sp-all").onclick = () => { closeCard(); makePdf(S); };
+  $("sp-x").onclick = closeCard;
+};
+let pdfBusy = false;
+async function makePdf(list) {
+  if (!doc || !list.length || pdfBusy) return;
+  pdfBusy = true; const keep = sheet;
+  toast(list.length > 1 ? `Making the PDF: ${list.length} pages…` : "Making the 36 x 48 PDF…");
+  const SW = 48, SH = 36, DPI = 150, PW = SW * DPI, PH = SH * DPI, M = DPI / 2, head = DPI;   // half-inch margins, one-inch title band
+  try {
+    if (!window.jspdf) await loadScript(JSPDF);
+    const pdf = new window.jspdf.jsPDF({ orientation: "landscape", unit: "in", format: [36, 48] });
+    for (let n = 0; n < list.length; n++) {
+      const sh = list[n]; sheet = sh;   // rot(), vis() now follow this page's as-built
+      if (n) { pdf.addPage([36, 48], "landscape"); if (n % 3 === 0) { toast(`Making page ${n + 1} of ${list.length}…`); await new Promise(r => setTimeout(r, 0)); } }
+      const r = rot(), b = rotBounds(sheetBox(sh), r), bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+      const k = Math.min((PW - 2 * M) / bw, (PH - 2 * M - head) / bh), ox = (PW - bw * k) / 2, oy = M + head + (PH - 2 * M - head - bh * k) / 2;
+      const T = p => { const q = rotPt(p, r); return { x: (q.x - b.x0) * k + ox, y: (q.y - b.y0) * k + oy }; };
+      const z = iconSize() * k, wm = Math.max(0.2, z * 0.11), lks = lineKinds();
+      const g = new VecCtx(pdf, 1 / DPI), clip = sh.type === "bldg";
+      g.fillStyle = "#fff"; g.fillRect(0, 0, PW, PH);
+      g.strokeStyle = "#111"; g.lineWidth = 4; g.strokeRect(M / 2, M / 2, PW - M, PH - M);
+      g.fillStyle = "#111"; g.font = "700 56px sans-serif"; g.textBaseline = "middle"; g.textAlign = "left";
+      g.fillText(`${projName} · ${sh.name} · As-built`, M, M + head / 2);
+      g.textAlign = "right"; g.font = "500 40px sans-serif"; g.fillText(new Date().toLocaleDateString(), PW - M, M + head / 2);
+      if (clip) { const B = sh.box, q = [[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]]].map(([x, y]) => T({ x, y }));
+        g.clipTo(q); const xs = q.map(p => p.x / DPI), ys = q.map(p => p.y / DPI); g.cull = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+      g.save(); g.translate(ox, oy); g.scale(k, k); g.translate(-b.x0, -b.y0); g.rotate(r * Math.PI / 180); paintPlan(g, k, printMode === "off" ? 0 : printMode === "faded" ? 0.4 : 1); g.restore();
+      const al = (o, isLine) => { const v = vis(o, isLine); g.globalAlpha = v === "faded" ? FADE : 1; return v !== "off"; };
+      for (const ln of doc.lines) if (al(ln, true)) paintLine(g, linePts(ln).map(T), lks[ln.k] || DEF_LINES.c2, wm, false);
+      for (const it of doc.items) if (al(it, false)) paintIcon(g, it, T(it), zOf(it, z), false);
+      for (const ln of doc.lines) if (al(ln, true)) paintLen(g, linePts(ln).map(T), lenText(ln), Math.max(5, (ln.lenSize || lenSize()) * k), "#111");
+      g.globalAlpha = 1; g.cull = null;
+      if (clip) g.unclip();
+      // icon names are not drawn here: they go into the PDF as real text with a white edge (Steven 2026-10-10)
+      if (ppf) {   // scale bar
+        const per = k * ppf; let ft = 10; for (const f of [10, 20, 25, 50, 100, 200, 250, 500]) { ft = f; if (f * per >= DPI * 2) break; }
+        const x = M, y = PH - M - 30, w = ft * per;
+        g.strokeStyle = "#111"; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y - 24); g.lineTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y - 24); g.stroke();
+        g.fillStyle = "#111"; g.font = "600 40px sans-serif"; g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillText(ft + " ft", x + w + 16, y);
+      }
+      const shownI = doc.items.filter(i => vis(i, false) === "on"), shownL = doc.lines.filter(l => vis(l, true) === "on" && (!clip || linePts(l).some(p => inBox(p, sh))));
+      const usedK = [...new Set(shownI.map(i => i.k))], usedL = [...new Set(shownL.map(l => l.k))], rows = usedK.length + usedL.length;
+      if (rows) {   // legend, bottom right
+        const lh = 70, w = 700, h = rows * lh + 30, x = PW - M - w, y = PH - M - h;
+        g.fillStyle = "rgba(255,255,255,.95)"; g.strokeStyle = "#111"; g.lineWidth = 3; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
+        let yy = y + 15 + lh / 2; g.font = "600 40px sans-serif"; g.textAlign = "left"; g.textBaseline = "middle";
+        for (const kk of usedK) { const kd = kinds()[kk]; if (!kd) continue; g.save(); g.translate(x + 60, yy); iconShape(g, kd, 22); g.restore(); g.fillStyle = "#111"; g.fillText(kd.name, x + 120, yy); yy += lh; }
+        for (const lk of usedL) { const v = lks[lk]; if (!v) continue; paintLine(g, [{ x: x + 20, y: yy }, { x: x + 100, y: yy }], v, 2, false); g.fillStyle = "#111"; g.fillText(v.name, x + 120, yy); yy += lh; }
+      }
+      pdf.setGState(new pdf.GState({ opacity: 1, "stroke-opacity": 1 }));
+      // sharp text on top: icon names, with a white edge so they read over lines and the print
+      const IN = v => v / DPI;
+      pdf.setFont("helvetica", "bold"); pdf.setLineJoin("round"); pdf.setDrawColor(255, 255, 255);
+      const say = (t, x, y, px, gray) => {
+        pdf.setFontSize(px / DPI * 72); pdf.setLineWidth(IN(Math.max(2, px * 0.28)));
+        pdf.text(t, IN(x), IN(y), { renderingMode: "stroke", baseline: "middle" });
+        pdf.setTextColor(gray, gray, gray); pdf.text(t, IN(x), IN(y), { renderingMode: "fill", baseline: "middle" });
+      };
+      for (const it of doc.items) {
+        const v = vis(it, false); if (v === "off") continue;
+        const p = T(it), zi = zOf(it, z), px = Math.max(5, (it.nameSize || nameSize()) * k);
+        say(label(it), p.x + zi * (kindOf(it).shape === "riser" ? 1.8 : 1.45), p.y - zi * 1.05, px, v === "faded" ? 175 : 17);
+      }
+    }
+    sheet = keep;
+    const one = list.length === 1 ? "-" + sq(list[0].name) : "-all";
+    const blob = pdf.output("blob"), fname = `${slug}${one}-as-built-36x48.pdf`, file = new File([blob], fname, { type: "application/pdf" });
+    pdfBusy = false;
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: projName + " as-built" }); return; } } catch (e) { if (e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+    toast(list.length > 1 ? `PDF saved: ${list.length} pages (36 x 48)` : "PDF saved (36 x 48)");
+  } catch (e) { sheet = keep; pdfBusy = false; toast("Couldn't make the PDF: " + e.message); }
+}
+
+/* ---------------------------------------------------------------- the as-built list page (Steven 2026-11-20)
+   Draw as-built opens here: the job's as-builts, tap one to work on it. Each has its own name. */
+const sheetUrl = id => { const q = new URLSearchParams(location.search); if (id) q.set("s", id); else q.delete("s"); return location.pathname + "?" + q; };
+function showList(replace) {
+  sheet = null; sel = null; cur = null; mode = "view";
+  $("list").hidden = false; $("wrap").hidden = $("tools").hidden = $("sel").hidden = $("hint").hidden = true;
+  $("proj").textContent = projName;
+  if (replace) history.replaceState(null, "", sheetUrl(null));
+  renderList();
+}
+function openSheet(id, push) {
+  const sh = ((doc && doc.sheets) || []).find(x => x.id === id); if (!sh) { showList(true); return; }
+  sheet = sh; sel = null; cur = null;
+  $("list").hidden = true; $("wrap").hidden = $("tools").hidden = false;
+  $("proj").textContent = projName + " · " + sh.name;
+  $("t-others").hidden = sh.type !== "pick";
+  if (push) history.pushState({ sheet: id }, "", sheetUrl(id));
+  view.fitted = false; planCache = null; W = 0; setMode("view"); resize();
+}
+window.addEventListener("popstate", () => {
+  const id = new URLSearchParams(location.search).get("s");
+  if (id && doc && (doc.sheets || []).some(x => x.id === id)) openSheet(id, false); else showList(false);
+});
+function sheetSays(sh) {
+  if (sh.type === "all") return "Everything on the drawing";
+  if (sh.type === "bldg") return "Only this building" + (sh.rot ? ", turned to lie flat on the sheet" : "");
+  const ks = kinds(), lks = lineKinds();
+  const L = Object.keys(lks).filter(k => picks(sh, true, k)).map(k => lks[k].name), I = Object.keys(ks).filter(k => picks(sh, false, k)).map(k => ks[k].name);
+  const all = [...L, ...I];
+  return all.length ? "Shows " + all.join(", ") : "Nothing picked yet";
+}
+function renderList() {
+  if (sheet) return;
+  const el = $("list");
+  if (!doc) { el.innerHTML = "<p>Loading…</p>"; return; }
+  const S = doc.sheets || [];
+  if (!S.length) { el.innerHTML = `<h2>As-builts</h2><p class="small">Loading your as-builts…</p>`; return; }
+  el.innerHTML = `<h2>As-builts</h2>
+    <div class="top"><button class="primary" id="l-new">+ New as-built</button><button id="l-pdf">Save PDF of all ${S.length}</button></div>
+    ${S.map(sh => `<div class="sh"><button class="open" data-o="${esc(sh.id)}"><b>${esc(sh.name)}</b><span>${esc(sheetSays(sh))} · On the job print</span></button>
+      ${sh.type === "pick" ? `<button class="act" data-e="${esc(sh.id)}">What shows</button>` : ""}<button class="act" data-r="${esc(sh.id)}">Rename</button>${sh.type !== "all" ? `<button class="act danger" data-d="${esc(sh.id)}">Delete</button>` : ""}</div>`).join("")}
+    <p class="small">All of these are the same drawing. A change on one shows on the Composite and on the others too.</p>`;
+  const find = id => S.find(x => x.id === id);
+  for (const b of el.querySelectorAll("[data-o]")) b.onclick = () => openSheet(b.dataset.o, true);
+  for (const b of el.querySelectorAll("[data-r]")) b.onclick = () => renameSheet(find(b.dataset.r));
+  for (const b of el.querySelectorAll("[data-e]")) b.onclick = () => pickEditor(find(b.dataset.e), false);
+  for (const b of el.querySelectorAll("[data-d]")) b.onclick = () => {
+    const sh = find(b.dataset.d);
+    if (!confirm(`Delete the as-built "${sh.name}"? Nothing on the drawing is deleted. It all stays on the Composite.`)) return;
+    doc.sheets = S.filter(x => x !== sh); saveDoc(); renderList();
+  };
+  $("l-new").onclick = newSheet;
+  $("l-pdf").onclick = () => makePdf(S);
+}
+function renameSheet(sh) {
+  openCard(`<h2>Name this as-built</h2>
+    <label class="f"><span>Name</span><input type="text" id="rn-n" value="${esc(sh.name)}" autocomplete="off"></label>
+    <div class="acts"><button class="primary" id="rn-ok">Save</button><button data-cancel id="rn-x">Cancel</button></div>`, "D-8");
+  const inp = $("rn-n"); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  inp.onkeydown = e => { if (e.key === "Enter") $("rn-ok").click(); };
+  $("rn-ok").onclick = () => { const n = inp.value.trim(); if (!n) { toast("Type a name"); return; } sh.name = n; saveDoc(); closeCard(); renderList(); };
+  $("rn-x").onclick = closeCard;
+}
+// D-7: a new as-built: a name, then what it shows
+function newSheet() {
+  const bl = ((job && job.buildings) || []).filter(b => b.box && b.box[0] != null);
+  openCard(`<h2>New as-built</h2>
+    <label class="f"><span>Name (you can change it later)</span><input type="text" id="ns-n" placeholder="For example: Fiber, Building A" autocomplete="off"></label>
+    <h3>What it shows</h3>
+    <div class="list">${Object.entries(PRESETS).map(([k, v]) => `<button data-p="${k}">${esc(v.name)}</button>`).join("")}
+      ${bl.length ? `<button data-p="bldg">One building, on its own sheet</button>` : ""}
+      <button data-p="own">Pick my own icons and lines</button></div>
+    <div class="acts"><button data-cancel id="ns-x">Cancel</button></div>`, "D-7");
+  const nm = () => $("ns-n").value.trim();
+  for (const b of $("card").querySelectorAll("[data-p]")) b.onclick = () => {
+    const k = b.dataset.p;
+    if (k === "bldg") {
+      const typed = nm();
+      openCard(`<h2>Which building?</h2><div class="chips">${bl.map((x, i) => `<button data-b="${i}">${esc(x.name)}</button>`).join("")}</div>
+        <div class="acts"><button data-cancel id="nb-x">Back</button></div>`, "D-7");
+      for (const c of $("card").querySelectorAll("[data-b]")) c.onclick = () => { const sh = bldgSheet(bl[+c.dataset.b]); if (typed) sh.name = typed; addSheet(sh); };
+      $("nb-x").onclick = newSheet; return;
+    }
+    if (k === "own") { pickEditor({ id: uid(), name: nm() || "My as-built", type: "pick", lines: [], icons: [] }, true); return; }
+    addSheet(presetSheet(k, nm()));
+  };
+  $("ns-x").onclick = closeCard;
+}
+function addSheet(sh) {
+  doc.sheets = doc.sheets || []; doc.sheets.push(sh);
+  if (sh.type === "pick" && /aerial/i.test(sh.lineRx || "") && pullPoles()) { for (const i of doc.items) stamp(i); toast("Added the pole line from GPS Shots"); }
+  saveDoc(); closeCard(); renderList();
+}
+// D-9: tick the icon and line types an as-built shows
+function pickEditor(sh, isNew) {
+  const ks = kinds(), lks = lineKinds();
+  const row = (t, k, on) => `<label class="ck"><input type="checkbox" data-${t}="${k}"${on ? " checked" : ""}> ${esc(t === "l" ? lks[k].name : ks[k].name)}</label>`;
+  openCard(`<h2>What shows on ${esc(sh.name)}</h2>
+    ${isNew ? `<label class="f"><span>Name</span><input type="text" id="pe-n" value="${esc(sh.name)}" autocomplete="off"></label>` : ""}
+    <h3>Lines</h3>${Object.keys(lks).map(k => row("l", k, picks(sh, true, k))).join("")}
+    <h3>Icons</h3>${Object.keys(ks).map(k => row("i", k, picks(sh, false, k))).join("")}
+    <p class="small">Everything else shows faded underneath, or hidden, with the "Others" button.</p>
+    <div class="acts"><button class="primary" id="pe-ok">Save</button><button data-cancel id="pe-x">Cancel</button></div>`, "D-9");
+  $("pe-ok").onclick = () => {
+    if (isNew) { const n = $("pe-n").value.trim(); if (!n) { toast("Type a name"); return; } sh.name = n; }
+    sh.lines = [...$("card").querySelectorAll("[data-l]")].filter(c => c.checked).map(c => c.dataset.l);
+    sh.icons = [...$("card").querySelectorAll("[data-i]")].filter(c => c.checked).map(c => c.dataset.i);
+    delete sh.lineRx; delete sh.iconRx;   // from now on exactly what is ticked
+    if (isNew) { addSheet(sh); return; }
+    saveDoc(); closeCard(); renderList(); if (sheet) { planCache = null; draw(); }
+  };
+  $("pe-x").onclick = closeCard;
+}
+const OM = { faded: "Others: faded", off: "Others: hidden" };
+$("t-others").textContent = OM[othersMode] || OM.faded;
+$("t-others").onclick = () => { othersMode = othersMode === "faded" ? "off" : "faded"; LS.set("draw.others", othersMode); $("t-others").textContent = OM[othersMode]; sel = null; renderSel(); draw(); };
+
+load().then(() => {
+  if (!slug) return;
+  const id = new URLSearchParams(location.search).get("s");
+  if (id && (doc.sheets || []).some(x => x.id === id)) openSheet(id, false); else showList(true);
+});
+})().catch(e => { document.body.insertAdjacentHTML("afterbegin", "<pre style='padding:12px;color:#c00;white-space:pre-wrap'>Error: " + e + "</pre>"); });
+</script>
+</body>
+</html>
