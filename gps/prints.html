@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Shots on Other Prints</title>
+<style>
+/* Shots on other prints (Steven 2026-12-19): the GPS shots of a job laid on an extra print uploaded in Draw as-built.
+   Mark 2 or 3 known spots (a vault, a pole) on the print and every shot lands in the right place.
+   Spots are kept in ASBUILT_MAKER gps/prints/<slug>--<print id>.spots.json. GPS Shots readings are only read, never changed. */
+  :root { --bg:#f3f5f4; --panel:#ffffff; --ink:#14201b; --muted:#4a5852; --line:#d3dbd7; --accent:#0b6e4f; --accent-ink:#fff; --red:#c62828;
+          --body:-apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#111417; --panel:#1d2227; --ink:#f1f4f6; --muted:#c3cbd2; --line:#3c454e; --accent:#3dbe8b; --accent-ink:#06130e; --red:#ff6b6b; }
+  }
+  :root[data-theme="dark"] { --bg:#111417; --panel:#1d2227; --ink:#f1f4f6; --muted:#c3cbd2; --line:#3c454e; --accent:#3dbe8b; --accent-ink:#06130e; --red:#ff6b6b; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:16px/1.3 var(--body); overflow:hidden; }
+  body { display:flex; flex-direction:column; height:100dvh; }
+  button, a.btn, select { font:inherit; border-radius:10px; padding:10px 13px; min-height:44px; cursor:pointer; text-decoration:none;
+    background:var(--panel); color:var(--ink); border:1px solid var(--line); display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  select { display:block; flex:1; min-width:0; }
+  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
+  button.danger { background:var(--red); color:#fff; border-color:var(--red); }
+  #bar { display:flex; align-items:center; gap:8px; padding:6px 10px; padding-top:max(6px, env(safe-area-inset-top)); background:var(--panel); border-bottom:1px solid var(--line); }
+  #bar .ttl { min-width:0; line-height:1.15; }
+  #bar .ttl b { display:block; font-size:17px; white-space:nowrap; }
+  #bar .ttl span { display:block; font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #wrap { position:relative; flex:1; min-height:0; background:#fff; }
+  #cv { position:absolute; inset:0; width:100%; height:100%; touch-action:none; display:block; }
+  #note { position:absolute; left:8px; right:8px; top:8px; background:var(--panel); color:var(--ink); border:2px solid var(--accent); border-radius:12px;
+    padding:8px 10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; box-shadow:0 2px 10px rgba(0,0,0,.18); }
+  #note-t { flex:1 1 220px; font-size:15px; }
+  #note .nb { display:flex; gap:6px; flex-wrap:wrap; }
+  #note button { min-height:38px; padding:6px 11px; }
+  #tools { display:flex; gap:6px; padding:8px 10px; padding-bottom:max(8px, env(safe-area-inset-bottom)); background:var(--panel); border-top:1px solid var(--line); flex-wrap:wrap; }
+  #tools button { flex:1 0 auto; padding:8px 10px; }
+  .small { font-size:13px; color:var(--muted); }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:20; display:flex; align-items:flex-end; justify-content:center; }
+  #card { background:var(--panel); color:var(--ink); width:100%; max-width:640px; max-height:92dvh; overflow:auto; border-radius:16px 16px 0 0; padding:14px 14px max(14px, env(safe-area-inset-bottom)); }
+  @media (min-width:700px) { #modal { align-items:center; } #card { border-radius:16px; } }
+  #card h2 { margin:0 0 6px; font-size:20px; }
+  #card input[type=text] { width:100%; font:inherit; font-size:18px; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); margin:8px 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; max-height:46vh; overflow:auto; }
+  .chips button { min-height:40px; padding:6px 10px; font-size:15px; }
+  .row { display:flex; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
+  .row b { flex:1; }
+  .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .acts button { flex:1 1 auto; }
+  #toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:#14201b; color:#fff; padding:10px 16px; border-radius:22px; z-index:30; font-size:15px; max-width:90vw; text-align:center; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <a class="btn" id="back" href="./">Back</a>
+  <div class="ttl"><b>Shots on other prints</b><span id="proj">Loading…</span></div>
+  <select id="pick" aria-label="Which print"></select>
+</div>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="note" hidden><span id="note-t"></span><span class="nb" id="note-b"></span></div>
+</div>
+<div id="tools">
+  <button class="primary" id="t-mark">Mark a known spot</button>
+  <button id="t-spots">Spots: 0</button>
+  <button id="t-names">Names: on</button>
+  <button id="t-fit">Whole print</button>
+</div>
+<div id="modal" hidden><div id="card"></div></div>
+<div id="toast" hidden></div>
+<script>
+"use strict";
+const APP_VERSION = "V 01.00";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem("gps." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("gps." + k, JSON.stringify(v)); } catch { } },
+};
+const q0 = new URLSearchParams(location.search);
+const slug = q0.get("p") || LS.get("current", "");
+const cfg = Object.assign({ token: "", repo: "sgogats/ASBUILT_MAKER", branch: "main" }, LS.get("cfg", {}) || {});
+$("back").onclick = e => { if (history.length > 1) { e.preventDefault(); history.back(); } };
+let toastT = null;
+function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2800); }
+function b64(str) { const bytes = new TextEncoder().encode(str); let s = ""; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
+const gh = {
+  url(path) { return `https://api.github.com/repos/${cfg.repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`; },
+  headers(raw) { return { Authorization: "Bearer " + cfg.token, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }; },
+  async get(path, raw) {
+    const r = await fetch(this.url(path) + "?ref=" + encodeURIComponent(cfg.branch) + "&t=" + Date.now(), { headers: this.headers(raw), cache: "no-store" });
+    if (r.status === 404) return null;
+    if (!r.ok) { const e = new Error("GitHub said " + r.status); e.status = r.status; throw e; }
+    return raw === "blob" ? r.blob() : r.json();
+  },
+  async put(path, obj, sha, message) {
+    const body = { message, branch: cfg.branch, content: b64(JSON.stringify(obj, null, 1)) }; if (sha) body.sha = sha;
+    const r = await fetch(this.url(path), { method: "PUT", headers: this.headers(false), body: JSON.stringify(body) });
+    if (!r.ok) { const e = new Error("GitHub said " + r.status); e.status = r.status; throw e; }
+    return r.json();
+  },
+};
+const FT = 3.28084;
+
+let projName = slug, prints = [], rd = null, pr = null, plan = null, spots = {}, spotsSha = null, fitRes = null, showNames = LS.get("op.names", true);
+
+/* ---------------------------------------------------------------- GPS -> print: the same fit GPS Shots uses (turn, size, move) */
+function metersPerDeg(lat) {
+  const r = lat * Math.PI / 180;
+  return { lat: 111132.92 - 559.82 * Math.cos(2 * r) + 1.175 * Math.cos(4 * r), lon: 111412.84 * Math.cos(r) - 93.5 * Math.cos(3 * r) };
+}
+function fit() {
+  const shots = Object.values((rd && rd.items) || {}).filter(r => r && r.lat != null);
+  if (!shots.length) return null;
+  const lat0 = shots.reduce((a, r) => a + r.lat, 0) / shots.length, lon0 = shots.reduce((a, r) => a + r.lon, 0) / shots.length, m = metersPerDeg(lat0);
+  const local = r => ({ x: (r.lon - lon0) * m.lon * FT, y: -(r.lat - lat0) * m.lat * FT });   // feet, y down like the print
+  const ctrl = Object.entries(spots).filter(([n, p]) => p && p.x != null && rd.items[n] && rd.items[n].lat != null).map(([n, p]) => ({ n, u: local(rd.items[n]), p }));
+  const res = { ctrl, local, ok: false };
+  if (ctrl.length < 2) return res;
+  const k = ctrl.length, uc = { x: 0, y: 0 }, pc = { x: 0, y: 0 };
+  for (const c of ctrl) { uc.x += c.u.x / k; uc.y += c.u.y / k; pc.x += c.p.x / k; pc.y += c.p.y / k; }
+  let A = 0, B = 0, U = 0;
+  for (const c of ctrl) { const ux = c.u.x - uc.x, uy = c.u.y - uc.y, vx = c.p.x - pc.x, vy = c.p.y - pc.y; A += ux * vx + uy * vy; B += ux * vy - uy * vx; U += ux * ux + uy * uy; }
+  if (U < 1) return res;   // the spots are all in one place
+  const th = Math.atan2(B, A), s = Math.hypot(A, B) / U, cos = Math.cos(th), sin = Math.sin(th);
+  const tx = pc.x - s * (cos * uc.x - sin * uc.y), ty = pc.y - s * (sin * uc.x + cos * uc.y);
+  const map = u => ({ x: s * (cos * u.x - sin * u.y) + tx, y: s * (sin * u.x + cos * u.y) + ty });
+  let ss = 0; for (const c of ctrl) { const q = map(c.u); c.err = Math.hypot(q.x - c.p.x, q.y - c.p.y) / s; ss += c.err * c.err; }
+  return Object.assign(res, { ok: true, map, s, rms: Math.sqrt(ss / k) });
+}
+const toP = r => fitRes.map(fitRes.local(r));
+
+/* ---------------------------------------------------------------- view */
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+const view = { x: 0, y: 0, s: 1, fitted: false };
+const toScreen = p => ({ x: p.x * view.s + view.x, y: p.y * view.s + view.y });
+const toPrint = p => ({ x: (p.x - view.x) / view.s, y: (p.y - view.y) / view.s });
+function fitView() {
+  if (!plan) return; const [w, h] = plan.size, pad = 10;
+  view.s = Math.min((W - 2 * pad) / w, (H - 2 * pad) / h); view.x = (W - w * view.s) / 2; view.y = (H - h * view.s) / 2; view.fitted = true;
+}
+function resize() {
+  const r = $("wrap").getBoundingClientRect(); DPR = Math.min(window.devicePixelRatio || 1, 3);
+  W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); if (!view.fitted) fitView(); draw();
+}
+new ResizeObserver(resize).observe($("wrap"));
+let planPath = null;
+function planLines() {
+  if (planPath && planPath.plan === plan) return planPath.p;
+  const p = new Path2D(); for (const [, , pts] of plan.lines || []) { p.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]); }
+  planPath = { plan, p }; return p;
+}
+const SIZE_COL = { '1"': "#8a8f98", '1¼"': "#b39a6e", '1½"': "#d99447", '2"': "#ff8c1a", '3"': "#e03a1e", '4"': "#8e3fbf" };   // same as the map page
+function shotColor(n, kind) { if (/^lb/i.test(n) || kind === "Lockbox") return "#d62828"; if (/^v[^a-z]|vault|^crossover/i.test(n) || /vault|can|main/i.test(kind || "")) return "#1f5fd6"; if (/pole/i.test(kind || "")) return "#222222"; return "#0b6e4f"; }
+let marking = null, pending = null;
+function draw() {
+  if (!W) return;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  if (!plan) return;
+  ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.s, view.s); ctx.globalAlpha = 0.55;
+  if (plan.img) ctx.drawImage(plan.img, 0, 0, plan.size[0], plan.size[1]);
+  if ((plan.lines || []).length) { ctx.strokeStyle = "#555"; ctx.lineWidth = 1 / view.s; ctx.stroke(planLines()); }
+  ctx.restore();
+  if (fitRes && fitRes.ok && rd) {
+    const kinds = {}; for (const e of rd.extra || []) kinds[e.name] = e.kind;
+    for (const [rn, tr] of Object.entries(rd.tracks || {})) {   // walked or drawn conduit and aerial runs
+      const info = (rd.runs || {})[rn] || {}, A = info.from && rd.items[info.from], B = info.to && rd.items[info.to];
+      const ll = info.drawnLL && info.drawnLL.length > 1 ? info.drawnLL.map(p => ({ lat: p[0], lon: p[1] })) : smoothTrack(tr, A && A.lat != null ? A : null, B && B.lat != null ? B : null);
+      if (ll.length < 2) continue;
+      ctx.strokeStyle = SIZE_COL[info.size] || (info.kind === "Aerial" ? "#6d4c41" : "#ff8c1a"); ctx.lineWidth = 4; ctx.lineCap = ctx.lineJoin = "round";
+      ctx.beginPath(); ll.forEach((g, i) => { const q = toScreen(toP(g)); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke();
+    }
+    ctx.font = "700 12px " + getComputedStyle(document.body).fontFamily; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+    for (const [n, r] of Object.entries(rd.items || {})) {
+      if (!r || r.lat == null || r.run || r.corner) continue;
+      const q = toScreen(toP(r)), c = shotColor(n, kinds[n] || r.group);
+      ctx.fillStyle = c; ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(3, (r.acc_ft || 0) * fitRes.s * view.s), 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(q.x, q.y, 6, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+      if (showNames) { ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.strokeText(n, q.x + 9, q.y); ctx.fillStyle = "#111"; ctx.fillText(n, q.x + 9, q.y); }
+    }
+  }
+  for (const [n, p] of Object.entries(spots)) {   // the known spots: a cross where you marked it
+    const q = toScreen(p); ctx.strokeStyle = "#c62828"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(q.x - 12, q.y); ctx.lineTo(q.x + 12, q.y); ctx.moveTo(q.x, q.y - 12); ctx.lineTo(q.x, q.y + 12); ctx.stroke();
+    ctx.beginPath(); ctx.arc(q.x, q.y, 7, 0, 7); ctx.stroke();
+    ctx.font = "800 13px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.strokeText(n, q.x + 10, q.y - 8); ctx.fillStyle = "#c62828"; ctx.fillText(n, q.x + 10, q.y - 8);
+  }
+  if (pending) { const q = toScreen(pending); ctx.strokeStyle = "#e07000"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, 14, 0, 7); ctx.moveTo(q.x - 20, q.y); ctx.lineTo(q.x + 20, q.y); ctx.moveTo(q.x, q.y - 20); ctx.lineTo(q.x, q.y + 20); ctx.stroke(); }
+}
+let drawQ = false; const drawSoon = () => { if (drawQ) return; drawQ = true; requestAnimationFrame(() => { drawQ = false; draw(); }); };
+
+/* ---------------------------------------------------------------- touch, mouse */
+const ptrs = new Map(); let gest = null, pinch = null;
+const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+cv.addEventListener("pointerdown", e => {
+  try { cv.setPointerCapture(e.pointerId); } catch { }
+  const p = pos(e); ptrs.set(e.pointerId, p);
+  if (ptrs.size === 2) { gest = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, v: { ...view } }; return; }
+  gest = { start: p, v: { x: view.x, y: view.y }, moved: false };
+});
+cv.addEventListener("pointermove", e => {
+  if (!ptrs.has(e.pointerId)) return; const p = pos(e); ptrs.set(e.pointerId, p);
+  if (pinch && ptrs.size >= 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, s = Math.max(0.02, Math.min(60, pinch.v.s * d / pinch.d));
+    view.x = m.x - (pinch.m.x - pinch.v.x) * s / pinch.v.s; view.y = m.y - (pinch.m.y - pinch.v.y) * s / pinch.v.s; view.s = s; drawSoon(); return; }
+  if (!gest) return;
+  if (!gest.moved && Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 8) gest.moved = true;
+  if (gest.moved) { view.x = gest.v.x + p.x - gest.start.x; view.y = gest.v.y + p.y - gest.start.y; drawSoon(); }
+});
+function endPtr(e) {
+  if (!ptrs.has(e.pointerId)) return; const p = pos(e); ptrs.delete(e.pointerId);
+  if (pinch) { if (ptrs.size < 2) pinch = null; return; }
+  const g = gest; gest = null; if (g && !g.moved && marking) { pending = toPrint(p); showNote(); draw(); }
+}
+cv.addEventListener("pointerup", endPtr);
+cv.addEventListener("pointercancel", e => { ptrs.delete(e.pointerId); pinch = null; gest = null; });
+cv.addEventListener("wheel", e => { e.preventDefault(); const p = pos(e), k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), s = Math.max(0.02, Math.min(60, view.s * k));
+  view.x = p.x - (p.x - view.x) * s / view.s; view.y = p.y - (p.y - view.y) * s / view.s; view.s = s; drawSoon(); }, { passive: false });
+
+/* ---------------------------------------------------------------- the note at the top, the buttons */
+function showNote() {
+  const n = $("note"), t = $("note-t"), b = $("note-b"); b.innerHTML = "";
+  const btn = (txt, fn, cls) => { const x = document.createElement("button"); x.textContent = txt; if (cls) x.className = cls; x.onclick = fn; b.appendChild(x); };
+  if (!plan) { n.hidden = true; return; }
+  n.hidden = false;
+  if (marking) {
+    t.innerHTML = pending ? `Is this where <b>${esc(marking)}</b> is? Tap again to move it.` : `Zoom in and tap where <b>${esc(marking)}</b> is on this print.`;
+    if (pending) btn("Save this spot", saveSpot, "primary");
+    btn("Cancel", () => { marking = null; pending = null; showNote(); draw(); });
+    return;
+  }
+  const k = Object.keys(spots).length;
+  if (!fitRes || !fitRes.ok) t.innerHTML = k ? `<b>${k} spot marked.</b> Mark at least one more, ideally 2 more, far apart (for example a vault at one end and a pole at the other).`
+    : `<b>Mark 2 or 3 known spots</b> on this print, like a vault or a pole you shot with GPS. Then all your shots land on it. Pick spots far apart.`;
+  else if (k < 3) t.innerHTML = `<b>Your shots are on this print.</b> Mark one more spot so it can check itself.`;
+  else { const r = fitRes.rms, ok = r <= 10; t.innerHTML = `<b>Your shots are on this print.</b> The spots agree within about ${Math.max(1, Math.round(r))} ft${ok ? "." : `. That's a lot: check the spots (button below).`}`; }
+  btn("Hide", () => { n.hidden = true; });
+}
+function updButtons() { $("t-spots").textContent = "Spots: " + Object.keys(spots).length; $("t-names").textContent = "Names: " + (showNames ? "on" : "off"); }
+$("t-fit").onclick = () => { fitView(); draw(); };
+$("t-names").onclick = () => { showNames = !showNames; LS.set("op.names", showNames); updButtons(); draw(); };
+function openCard(html) { $("card").innerHTML = html; $("modal").hidden = false; }
+const closeCard = () => { $("modal").hidden = true; };
+$("modal").addEventListener("click", e => { if (e.target === $("modal")) closeCard(); });
+$("t-mark").onclick = () => {
+  if (!plan) return;
+  const names = Object.entries((rd && rd.items) || {}).filter(([, r]) => r && r.lat != null && !r.run && !r.corner).map(([n]) => n).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  if (!names.length) { toast("This job has no GPS shots yet"); return; }
+  openCard(`<h2>Which spot do you know on this print?</h2><p class="small">Pick a location you shot with GPS. Then tap where it is on the print.</p>
+    <input type="text" id="mk-q" placeholder="Type to find, for example V 18" autocomplete="off"><div class="chips" id="mk-c"></div>
+    <div class="acts"><button id="mk-x">Cancel</button></div>`);
+  const fill = () => { const q = $("mk-q").value.toLowerCase().replace(/[^a-z0-9]/g, "");
+    $("mk-c").innerHTML = names.filter(n => !q || n.toLowerCase().replace(/[^a-z0-9]/g, "").includes(q)).slice(0, 120).map(n => `<button data-n="${esc(n)}"${spots[n] ? ' class="primary"' : ""}>${esc(n)}</button>`).join("");
+    for (const b of $("mk-c").querySelectorAll("[data-n]")) b.onclick = () => { marking = b.dataset.n; pending = null; closeCard(); showNote(); draw(); }; };
+  $("mk-q").oninput = fill; fill(); $("mk-x").onclick = closeCard;
+};
+$("t-spots").onclick = () => {
+  const ks = Object.keys(spots);
+  openCard(`<h2>Known spots on ${esc(pr ? pr.name : "this print")}</h2>
+    ${ks.length ? ks.map(n => { const c = fitRes && fitRes.ok && fitRes.ctrl.find(x => x.n === n), e = c && ks.length > 2 ? ` <span class="small">off by ${Math.round(c.err)} ft</span>` : "";
+      return `<div class="row"><b>${esc(n)}${e}</b><button data-m="${esc(n)}">Move</button><button class="danger" data-d="${esc(n)}">Remove</button></div>`; }).join("") : `<p class="small">None yet.</p>`}
+    <p class="small">A spot that is off by much more than the others was probably tapped in the wrong place. Move it or remove it.</p>
+    <div class="acts"><button id="sp-x" class="primary">Close</button></div>`);
+  for (const b of $("card").querySelectorAll("[data-m]")) b.onclick = () => { marking = b.dataset.m; pending = null; closeCard(); showNote(); draw(); };
+  for (const b of $("card").querySelectorAll("[data-d]")) b.onclick = () => { delete spots[b.dataset.d]; refit(); closeCard(); saveSpots(); };
+  $("sp-x").onclick = closeCard;
+};
+function refit() { fitRes = fit(); updButtons(); showNote(); draw(); }
+function saveSpot() { spots[marking] = { x: Math.round(pending.x * 10) / 10, y: Math.round(pending.y * 10) / 10 }; toast(`${marking} marked`); marking = null; pending = null; refit(); saveSpots(); }
+let saving = null;
+async function saveSpots() {
+  const path = `gps/prints/${slug}--${pr.id}.spots.json`, f = fitRes && fitRes.ok ? fitRes : null;
+  const doc = { project: projName, slug, print: pr.id, spots, ppf: f ? Math.round(f.s * 10000) / 10000 : null, updated: Date.now() };
+  LS.set(`spots.${slug}.${pr.id}`, doc);
+  await saving; saving = (async () => {
+    for (let i = 0; i < 2; i++) {
+      try { if (spotsSha == null) { const m = await gh.get(path); spotsSha = m ? m.sha : ""; }
+        const r = await gh.put(path, doc, spotsSha || undefined, `Shots on other prints: spots on "${pr.name}" for ${projName}`); spotsSha = r.content.sha; return; }
+      catch (e) { if (e.status === 409 || e.status === 422) { spotsSha = null; continue; } toast("Not saved to GitHub yet. Kept on this phone."); return; }
+    }
+  })(); await saving;
+}
+
+/* ---------------------------------------------------------------- loading */
+const idbGet = k => new Promise(ok => { try { const q = indexedDB.open("gps", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onerror = () => ok(null);
+  q.onsuccess = () => { try { const g = q.result.transaction("kv").objectStore("kv").get(k); g.onsuccess = () => ok(g.result || null); g.onerror = () => ok(null); } catch { ok(null); } }; } catch { ok(null); } });
+async function loadPlan(p) {   // the print picture or DXF lines Draw as-built uploaded (also kept on the phone by Draw as-built)
+  let got = await idbGet(`print.${slug}.${p.id}`);
+  if (!got || got.t !== p.t) got = p.kind === "dxf" ? { t: p.t, plan: await gh.get(p.path, true) } : { t: p.t, blob: await gh.get(p.path, "blob") };
+  if (!got || (!got.plan && !got.blob)) return null;
+  if (got.plan) return got.plan;
+  const img = new Image(); await new Promise(ok => { img.onload = ok; img.onerror = ok; img.src = URL.createObjectURL(got.blob); });
+  return { size: p.size, lines: [], texts: [], img };
+}
+async function usePrint(id) {
+  pr = prints.find(p => p.id === id) || prints[0]; if (!pr) return;
+  LS.set("op.print." + slug, pr.id); marking = null; pending = null; plan = null; spotsSha = null; draw();
+  $("note").hidden = false; $("note-t").textContent = "Loading the print…"; $("note-b").innerHTML = "";
+  try {
+    const [pl, sp] = await Promise.all([loadPlan(pr), gh.get(`gps/prints/${slug}--${pr.id}.spots.json`).catch(() => null)]);
+    plan = pl; spotsSha = sp ? sp.sha : "";
+    const remote = sp ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(sp.content.replace(/\n/g, "")), c => c.charCodeAt(0)))) : null, local = LS.get(`spots.${slug}.${pr.id}`, null);
+    const best = local && (!remote || (local.updated || 0) > (remote.updated || 0)) ? local : remote;
+    spots = (best && best.spots) || {};
+    if (best === local && local && (!remote || local.updated > remote.updated)) saveSpots();
+  } catch (e) { toast("Couldn't load the print: " + e.message); }
+  if (!plan) { $("note-t").textContent = "Couldn't load this print."; return; }
+  view.fitted = false; fitView(); refit();
+}
+async function load() {
+  if (!slug) { $("proj").textContent = "Open a project in GPS Shots first"; return; }
+  const job = LS.get("job." + slug, null); projName = (job && job.name) || slug.replace(/-/g, " "); $("proj").textContent = projName;
+  if (!cfg.token) { $("note").hidden = false; $("note-t").innerHTML = `This phone has no GitHub key yet. Open <a href="./">GPS Shots</a>, go to Setup, paste your key, then come back.`; return; }
+  try {
+    const [dm, r] = await Promise.all([gh.get(`gps/drawn/${slug}.json`, true), gh.get(`gps/readings/${slug}.json`, true)]);
+    rd = r || { items: {} }; rd.items = rd.items || {}; projName = (dm && dm.project) || rd.project || projName; $("proj").textContent = projName;
+    prints = (dm && dm.prints) || [];
+    if (!prints.length) { $("pick").hidden = true; $("note").hidden = false; $("note-t").innerHTML = `This job has no extra prints yet. Add one in <a href="draw.html?p=${encodeURIComponent(slug)}">Draw as-built</a> with "+ Add a print".`; return; }
+    $("pick").innerHTML = prints.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+    const want = q0.get("print") || LS.get("op.print." + slug, ""); if (prints.some(p => p.id === want)) $("pick").value = want;
+    await usePrint($("pick").value);
+  } catch (e) { $("note").hidden = false; $("note-t").textContent = "Couldn't load: " + e.message; }
+}
+$("pick").onchange = () => usePrint($("pick").value);
+updButtons();
+// straight runs (Steven 2026-10-06): electric and low-voltage go in straight lines, so the walk is drawn as straight legs
+// with a turn only where the direction clearly changes. Rough fixes and jumps (GPS bouncing off buildings) are dropped. The raw dots stay saved.
+function smoothTrack(raw, a, b) {
+  let pts = raw.map(q => ({ lat: q[0], lon: q[1], acc: q[2] }));
+  const accs = pts.map(p => p.acc || 0).filter(v => v > 0).sort((x, y) => x - y), med = accs.length ? accs[accs.length >> 1] : 10;
+  if (pts.length > 4) pts = pts.filter(p => !(p.acc > Math.max(med * 2.5, 30)));
+  const ends = [a, ...pts, b].filter(Boolean); if (ends.length < 3) return ends.map(p => ({ lat: p.lat, lon: p.lon }));
+  const lat0 = ends[0].lat, lon0 = ends[0].lon, c0 = Math.cos(lat0 * Math.PI / 180);
+  const to = p => ({ x: (p.lon - lon0) * 364000 * c0, y: (p.lat - lat0) * 364000 }), back = p => ({ lat: lat0 + p.y / 364000, lon: lon0 + p.x / (364000 * c0) });
+  let P = ends.map(to);
+  const mid = v => { const s = v.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
+  const jump = Math.max(15, med * 2);   // a dot this far from the middle of its neighbours is a jump
+  P = P.filter((p, i) => { if (i === 0 || i === P.length - 1) return true; const w = P.slice(Math.max(0, i - 3), i + 4); return Math.hypot(p.x - mid(w.map(q => q.x)), p.y - mid(w.map(q => q.y))) <= jump; });
+  const n = P.length;
+  const avg = P.map((p, i) => { if (i === 0 || i === n - 1) return p; let sx = 0, sy = 0, k = 0; for (let j = Math.max(0, i - 5); j <= Math.min(n - 1, i + 5); j++) { sx += P[j].x; sy += P[j].y; k++; } return { x: sx / k, y: sy / k }; });
+  const tol = Math.min(20, Math.max(10, med * 0.8)), keep = new Array(n).fill(false); keep[0] = keep[n - 1] = true;   // straight legs: Douglas-Peucker, 10-20 ft
+  (function dp(i, j) {
+    let best = 0, bi = -1; const A = avg[i], B = avg[j], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1;
+    for (let m = i + 1; m < j; m++) { const d = Math.abs(dy * (avg[m].x - A.x) - dx * (avg[m].y - A.y)) / L; if (d > best) { best = d; bi = m; } }
+    if (best > tol) { keep[bi] = true; dp(i, bi); dp(bi, j); }
+  })(0, n - 1);
+  const line = avg.filter((_, i) => keep[i]);
+  const turn = i => { const p = line[i - 1], q = line[i], r = line[i + 1], a1 = Math.atan2(q.y - p.y, q.x - p.x), a2 = Math.atan2(r.y - q.y, r.x - q.x); let d = Math.abs(a2 - a1) * 180 / Math.PI; return d > 180 ? 360 - d : d; };
+  const len = i => Math.hypot(line[i + 1].x - line[i].x, line[i + 1].y - line[i].y);
+  for (let done = false; !done && line.length > 2;) {   // no small bends or short zig-zags: a turn under 25 degrees or a leg under 10 ft goes
+    done = true; let bi = -1, bt = 1e9;
+    for (let i = 1; i < line.length - 1; i++) { const t = turn(i); if ((t < 25 || len(i - 1) < 10 || len(i) < 10) && t < bt) { bt = t; bi = i; } }
+    if (bi > 0) { line.splice(bi, 1); done = false; }
+  }
+  return line.map(back);
+}
+load();
+</script>
+</body>
+</html>

@@ -116,7 +116,7 @@
    GPS Shots use: a typed name that matches one (18 for a lockbox = LB-18) is that location; any other becomes a new
    location GPS Shots lists and can plot (gpsName / gk / gg below are what GPS Shots reads). Lines start on one icon
    and end on another and stay attached when an icon moves. */
-const APP_VERSION = "V 01.23";
+const APP_VERSION = "V 01.24";
 // phones keep an old copy of this page for a while: load the newest one when it changes (same as GPS Shots)
 (async () => {
   try {
@@ -1326,9 +1326,17 @@ async function loadExtraPlan(pid) {
   const img = new Image(); await new Promise(ok => { img.onload = ok; img.onerror = ok; img.src = URL.createObjectURL(got.blob); });
   return (printPlans[pid] = { size: pr.size, lines: [], texts: [], img });
 }
+/* Steven 2026-12-19: once 2 or more known spots are marked on an extra print in "Shots on other prints", its size in feet is known: scale bar and lengths work */
+const spotPpf = {};
+async function spotsPpf(pid) {
+  if (spotPpf[pid] != null) return spotPpf[pid];
+  let d = LS.get(`spots.${slug}.${pid}`, null);
+  if (gh.on()) { try { const r = await gh.get(`gps/prints/${slug}--${pid}.spots.json`, true); if (r && (!d || (r.updated || 0) >= (d.updated || 0))) d = r; } catch { } }
+  return (spotPpf[pid] = (d && d.ppf) || 0);
+}
 async function usePrint(pid, keepUndo) {   // switch the page to this print's drawing
   if (!pid) { doc = mainDoc; plan = mainPlan; ppf = mainPpf; }
-  else { doc = await loadPrintDoc(pid); plan = await loadExtraPlan(pid); ppf = (printRec(pid) || {}).ppf || 0; if (!plan) toast("Couldn't load that print on this device"); }
+  else { doc = await loadPrintDoc(pid); plan = await loadExtraPlan(pid); ppf = (printRec(pid) || {}).ppf || await spotsPpf(pid); if (!plan) toast("Couldn't load that print on this device"); }
   if (curPrint !== (pid || null) && !keepUndo) undo = [];
   curPrint = pid || null; kCache = lCache = null; wordsVer++; planCache = null; view.fitted = false;
 }
