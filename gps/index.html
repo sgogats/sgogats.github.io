@@ -594,6 +594,7 @@ html.big #z-full { display: block; }
     <button class="btn big" id="proj-print" style="margin-top:18px" hidden>Plot on print</button>
     <a class="btn big maplink" id="proj-map" href="map.html" style="margin-top:10px" hidden>Plot on Google Maps</a>
     <a class="btn big maplink" id="proj-draw" href="draw.html" style="margin-top:10px" hidden>Draw as-built</a>
+    <a class="btn big maplink" id="proj-prints" href="prints.html" style="margin-top:10px" hidden>Shots on other prints</a>
     <a class="btn big maplink" id="proj-cleanup" href="cleanup.html" style="margin-top:10px" hidden>Cleanup print</a>
     <a class="btn big maplink" id="proj-3d" href="site3d.html" style="margin-top:10px" hidden>See it in 3D</a>
     <button class="btn big" id="proj-status-btn" style="margin-top:10px" hidden>Change project status</button>
@@ -771,7 +772,7 @@ html.big #z-full { display: block; }
 </div></div>
 <script>
 "use strict";
-const APP_VERSION = "2026-10-09.02";
+const APP_VERSION = "2026-12-19.01";
 const DESIGN_MODE = new URLSearchParams(location.search).has("design");   // shown inside designer.html: no saving, no GPS
 // GitHub Pages lets phones keep an old copy for a while; load the newest one when it changes
 if (!DESIGN_MODE) (async () => {
@@ -2946,6 +2947,9 @@ function applyDesign() {
   $("proj-status-btn").hidden = $("proj-map").hidden = $("proj-print").hidden = $("proj-3d").hidden = $("proj-draw").hidden = $("proj-cleanup").hidden = $("proj-edit").hidden = sn !== "project";
   $("proj-pics-box").hidden = sn !== "project"; if (sn === "project") renderPics(true);
   if (sn === "project" && !(jobs.some(j => j.slug === current) || (custom.find(c => c.slug === current) || {}).print)) $("proj-3d").hidden = $("proj-draw").hidden = true;   // no print, no 3D button (Steven 2026-10-05)
+  let hasPrints = false; try { hasPrints = !!(drawnDoc && drawnDoc.slug === current && (drawnDoc.prints || []).length); } catch {}
+  $("proj-prints").hidden = !(sn === "project" && hasPrints);   // extra prints from Draw as-built (Steven 2026-12-19)
+  $("proj-prints").href = "prints.html?p=" + encodeURIComponent(current || "") + "&v=" + APP_VERSION;
   $("change-proj").hidden = sn === "addloc" || sn === "capture";   // a page with a big bottom Cancel gets no small top Cancel (Steven)
   $("proj-map").href = "map.html?p=" + encodeURIComponent(current || "");
   $("proj-3d").href = "site3d.html?p=" + encodeURIComponent(current || "");
